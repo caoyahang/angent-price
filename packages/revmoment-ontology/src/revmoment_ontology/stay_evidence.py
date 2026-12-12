@@ -1,0 +1,336 @@
+"""Read same-property retained evidence for reconciliation."""
+
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Any, Literal
+
+from pydantic import AwareDatetime, BaseModel, Field
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
+
+from .entities import require_hotel
+from .ontology import Ontology
+from .otb import CaptureSlotObservation, retained_counts
+from .otb_source import parse_retained_slot
+from .parsing import parse_date, source_zone
+from .queries import load_sql
+from .results import Result
+
+
+class EvidenceSection(BaseModel):
+    source: str
+    usage: Literal["reconciliation_only"] = "reconciliation_only"
+    quality_flags: list[str] = Field(default_factory=list)
+    missing_reason: str | None = None
+    values: dict[str, Any] = Field(default_factory=dict)
+    rows: list[dict[str, Any]] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+
+
+class StayEvidenceResult(Result):
+    hotel_id: int
+    hotel_name: str
+    stay_date: date
+    observation: CaptureSlotObservation
+    retrieved_at: AwareDatetime
+    days_before_arrival: int
+    first_visible_at: None = None
+    market_otb: EvidenceSection
+    transient_pace: EvidenceSection
+    model_prediction: EvidenceSection
+    empirical_prediction: EvidenceSection
+    room_balance: EvidenceSection
+    posted_prices: EvidenceSection
+    price_limits: EvidenceSection
+    competitor_quotes: EvidenceSection
+    execution: EvidenceSection
+    inventory: EvidenceSection
+    sales_target: EvidenceSection
+
+
+_DISPLAY_GROUPS = {
+    "线上散客": "online",
+    "线下散客": "offline",
+    "团队": "group",
+}
+
+
+def supports_stay_evidence(engine: Engine | None) -> bool:
+    return engine is not None and engine.dialect.name == "postgresql"
+
+
+def _groups(tree, total_market, roots):
+    codes = defaultdict(list)
+    for row in tree:
+        codes[row["segment_code"]].append(row)
+
+    def leaves(code, seen):
+        if code in seen or len(codes[code]) != 1:
+            return None
+        children = [row["segment_code"] for row in tree if row["parent_code"] == code]
+        markets = codes[code][0]["market_codes"]
+        if not children:
+            if isinstance(markets, list) and all(isinstance(v, str) and v and v != total_market for v in markets):
+                return set(markets) or None
+            return None
+        nested = [leaves(child, seen | {code}) for child in children]
+        return set().union(*nested) if all(nested) else None
+
+    return {name: leaves(code, set()) for name, code in roots.items() if name != "online"}
+
+
+def _market_evidence(ontology, hotel_id, slot, tree, rows):
+    snapshot = parse_retained_slot(ontology.sources, hotel_id, tree, rows)
+    otb = retained_counts(ontology, hotel_id, snapshot, slot)
+    groups = _groups(tree, ontology.sources.table("otb_hourly").hotel_total_market,
+                     ontology.sources.roots(hotel_id).model_dump())
+    groups["online"] = set(otb["market_scope"])
+    counts = defaultdict(list)
+    for row in rows:
+        counts[row["sub_market"]].append(row["otb_rooms"])
+
+    def total(markets):
+        if not markets or any(len(counts[k]) != 1 or counts[k][0] is None or counts[k][0] < 0 for k in markets):
+            return None
+        return sum(counts[k][0] for k in markets)
+
+    overlaps = {name for name, scope in groups.items() if scope and
+                any(scope & other for key, other in groups.items() if key != name and other)}
+    values = {name: total(scope) if name not in overlaps else None for name, scope in groups.items()}
+    values["online"] = otb["online_rooms"]
+    values["hotel_total"] = otb["total_rooms"]
+    flags = list(otb["quality_flags"])
+    if overlaps:
+        flags.append("market_overlap")
+    for name in ("offline", "group"):
+        if not groups[name]:
+            flags.append("segment_mapping_missing")
+        for code in groups[name] or ():
+            if len(counts[code]) > 1:
+                flags.append("duplicate_market_snapshot")
+            if any(v is not None and v < 0 for v in counts[code]):
+                flags.append("negative_room_count")
+    values["overlapping_groups"] = sorted(overlaps)
+    values["online_missing_reason"] = otb["online_missing_reason"]
+    values["total_missing_reason"] = otb["total_missing_reason"]
+    values["markets"] = {name: sorted(scope or []) for name, scope in groups.items()}
+    values["mapping_rows"] = tree
+    notes = list(otb["quality_notes"])
+    if any(values[key] is None for key in (*groups, "hotel_total")):
+        notes.append("空值表示映射冲突、缺档、重复或异常在手。")
+        flags.append("segment_market_data_missing")
+    return EvidenceSection(source="etl.otb_hourly_snapshots + public.hotel_segment_tree",
+                           rows=rows, values=values, notes=notes, quality_flags=list(dict.fromkeys(flags)))
+
+
+def _pace(market, historical, lead_days):
+    values = market.values
+    numerator = (values["online"] + values["offline"]
+                 if not values["overlapping_groups"] and values["online"] is not None and values["offline"] is not None else None)
+    denominator = sum(Decimal(row["rooms"]) for row in historical) / 16 if len(historical) == 16 else None
+    ratio = Decimal(numerator) / denominator if numerator is not None and denominator and denominator > 0 else None
+    return EvidenceSection(
+        source='public.dynamic_input."OTB" + 指定档散客在手',
+        rows=historical,
+        quality_flags=["pace_unavailable"] if ratio is None else [],
+        missing_reason=("散客在手缺项或市场重叠" if numerator is None else
+                        "不足16个完整历史日" if len(historical) != 16 else
+                        "历史均值非正" if not denominator else None),
+        values=dict(days_before_arrival=lead_days, transient_rooms=numerator, historical_mean=denominator,
+                    sample_count=len(historical), pace_ratio=ratio),
+        notes=["同星期、同提前天数，取观测日前已抵达且客源齐全的最近16个留存日，排除团队。",
+               "历史不足16日、均值为零或当前散客缺项时，Pace 留空。历史日值首次可见时间待核。"],
+    )
+
+
+def _prediction(rows, *, empirical, slot_end, zone=None, total_market):
+    source = "public.prediction_empirical_output" if empirical else "public.prediction_output"
+    group_rows = defaultdict(list)
+    for row in rows:
+        group_rows[row["sub_market_name"]].append(row)
+    totals = group_rows[total_market]
+    rooms = totals[0]["rooms"] if len(totals) == 1 else None
+    notes = ["同观测日的最新留存版本。预测批次、历史可见时间和页面选版仍待核。"]
+    flags = []
+
+    def late(value):
+        if value is None:
+            return False
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=zone or slot_end.tzinfo)
+        return value.astimezone(timezone.utc) >= slot_end.astimezone(timezone.utc)
+
+    if zone is not None and any(row.get(k) and row[k].tzinfo is None
+                                for row in rows for k in ("created_at", "updated_at")):
+        flags.append("source_timestamp_timezone_unverified")
+    if any(late(row.get(key)) for row in rows for key in ("updated_at", "created_at")):
+        flags.append("prediction_after_slot")
+        notes.append("有源行更新时间晚于请求小时档。仅用于同日留存对账，不可当作该档已知预测。")
+    values = {"rooms": rooms, "display_rooms": int(Decimal(str(rooms)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+              if rooms is not None else None}
+    if empirical:
+        values["markets"] = {
+            key: group_rows[label][0]["rooms"] if len(group_rows[label]) == 1 else None
+            for label, key in _DISPLAY_GROUPS.items()
+        }
+    if rooms is None:
+        flags.append("forecast_unavailable")
+        notes.append("总量行缺失或重复。")
+    return EvidenceSection(source=source, rows=rows, values=values, notes=notes, quality_flags=list(dict.fromkeys(flags)))
+
+
+def _room_balance(rows):
+    types = defaultdict(list)
+    for row in rows:
+        types[row["room_type"]].append(row)
+    visible = [row for row in rows if row["config_id"] is not None]
+    duplicate = any(len(group) != 1 for group in types.values())
+
+    def sum_known(selected, field):
+        return sum(row[field] for row in selected) if selected and not duplicate and all(
+            row[field] is not None for row in selected
+        ) else None
+
+    for row in rows:
+        row["book_balance"] = (row["room_count"] - row["otb_rooms"] if not duplicate and
+                               row["room_count"] is not None and row["otb_rooms"] is not None else None)
+    capacity, occupied = (sum_known(visible, field) for field in ("room_count", "otb_rooms"))
+    return EvidenceSection(
+        source="public.room_type_forecast + public.hotel_room_type",
+        quality_flags=["sellable_unverified"] + (["balance_unavailable"] if capacity is None or occupied is None else []),
+        rows=rows,
+        values=dict(configured_rooms_in_batch=capacity, displayed_otb_rooms=occupied,
+                    all_batch_otb_rooms=sum_known(rows, "otb_rooms"),
+                    unmapped_otb_rooms=sum_known([row for row in rows if row["config_id"] is None], "otb_rooms"),
+                    book_balance=capacity - occupied if capacity is not None and occupied is not None else None),
+        notes=["账面余量使用观测日房型批次和当前启用配置。批次未覆盖的房型不计入合计。",
+               "原始 sellable_rooms 单独提供。账面余量不等于扣除停用、锁房和渠道约束后的实际可售。"],
+    )
+
+
+def _posted_prices(rows):
+    candidates = defaultdict(list)
+    for row in rows:
+        candidates[(row["platform"], row["room_type"])].append(row)
+    latest, ambiguous = [], []
+    for key, group in candidates.items():
+        lead = group[0]
+        tied = [row for row in group if (row["capture_date"], row["captured_at"]) ==
+                (lead["capture_date"], lead["captured_at"])]
+        if len(tied) > 1:
+            ambiguous.extend(tied)
+        else:
+            latest.append(lead)
+    return EvidenceSection(
+        source="public.platform_price",
+        rows=latest + ambiguous,
+        quality_flags=["currency_unknown", "execution_unverified"] + (["ambiguous_listing"] if ambiguous else []),
+        values=dict(currency=None, ambiguous_source_ids=[row["id"] for row in ambiguous]),
+        notes=["按渠道及源房型取观测日内、指定小时结束前已抓取的最后一行。",
+               "币种在原报价行未登记。挂牌抓取是市场观测，经理采纳、下发和渠道生效另查。"],
+    )
+
+
+def _limits(rows, total, slot_end):
+    row = rows[0] if len(rows) == 1 else None
+    tier = row["walkin_otb_tier"] if row and isinstance(row["walkin_otb_tier"], dict) else {}
+    tiers = tier.get("tiers")
+    # A current configuration is never silently applied to an older archive slot.
+    contemporaneous = bool(row and row["updated_at"] and row["updated_at"] < slot_end)
+    candidates = [
+        (limit[0], limit[1]) for limit in (tiers if isinstance(tiers, list) else [])
+        if isinstance(limit, list) and len(limit) == 2 and all(type(n) in {int, float} for n in limit)
+        and total is not None and total >= limit[0]
+    ]
+    return EvidenceSection(
+        source="public.threshold_table",
+        rows=rows,
+        values=dict(scope="offline_walkin", enabled=tier.get("enabled"),
+                    otb_tier_reference=max(candidates)[1] if contemporaneous and tier.get("enabled") is True and candidates else None,
+                    otb_tier_threshold=max(candidates)[0] if contemporaneous and tier.get("enabled") is True and candidates else None,
+                    historical_effectivity_verified=False, action_decision=None),
+        notes=["返回当前登记配置。参考阶梯只按全店在手计算。pred_occ 是预测入住率参数，不能用在手入住占比判定。历史触发和动作执行均留空。"],
+    )
+
+
+def read_sections(ontology: Ontology, engine: Engine, *, hotel_id: int, stay_date: str,
+                  observation: CaptureSlotObservation, requested: tuple[str, ...] = ()) -> tuple[dict, dict[str, EvidenceSection]]:
+    """Return independently timestamped production evidence for one retained observation."""
+    if not supports_stay_evidence(engine):
+        raise ValueError("生产定价证据查询需要 PostgreSQL。")
+    if type(hotel_id) is not int or hotel_id <= 0:
+        raise ValueError("hotel_id 应为正整数。")
+    day = parse_date("stay_date", stay_date)
+    slot = CaptureSlotObservation.model_validate(observation)
+    capture_day = slot.capture_date
+    lead_days = (day - capture_day).days
+    if lead_days < 0:
+        raise ValueError("观测日须不晚于抵达日。")
+    hotel = require_hotel(engine, hotel_id)
+    day_start = datetime.combine(capture_day, time(), source_zone(ontology.sources, "otb_hourly")[0])
+    total_market = ontology.sources.table("otb_hourly").hotel_total_market
+    slot_end = day_start + timedelta(hours=slot.capture_hour + 1)
+    params = dict(hotel_id=hotel_id, stay_date=day, capture_day=capture_day,
+                  capture_hour=slot.capture_hour, total_market=total_market, day_start=day_start, slot_end=slot_end)
+    with engine.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
+        def read(name, **overrides):
+            return [dict(row) for row in conn.execute(text(load_sql(name)), {**params, **overrides}).mappings()]
+
+        sections = {}
+        if not requested or "market_otb" in requested or "transient_pace" in requested:
+            market = _market_evidence(ontology, hotel_id, slot, read("stay_market_tree"), read("stay_market_snapshot"))
+            sections["market_otb"] = market
+        if not requested or "transient_pace" in requested:
+            scopes = market.values["markets"]
+            transient = sorted(set(scopes["online"]) | set(scopes["offline"]))
+            comparable = market.values["online"] is not None and market.values["offline"] is not None
+            historical = (read("stay_pace_reference", earliest_stay_date=capture_day - timedelta(days=364),
+                               lead_days=lead_days, weekday=day.isoweekday(), markets=transient, market_count=len(transient))
+                          if comparable and not market.values["overlapping_groups"] else [])
+            sections["transient_pace"] = _pace(market, historical, lead_days)
+        for name, empirical in (("model", False), ("empirical", True)):
+            section = name + "_prediction"
+            if not requested or section in requested:
+                sections[section] = _prediction(
+                    read("stay_" + section), empirical=empirical, slot_end=slot_end,
+                    zone=source_zone(ontology.sources, "stay_" + name)[0], total_market=total_market)
+        if not requested or "room_balance" in requested:
+            sections["room_balance"] = _room_balance(read("stay_room_forecast"))
+            sections["room_balance"].quality_flags.append("config_current_only")
+        if requested:
+            return hotel, sections
+        listings = _posted_prices(read("stay_posted_prices"))
+        limits = _limits(read("stay_price_limits"), market.values["hotel_total"], slot_end)
+        competitors = EvidenceSection(
+            source="public.platform_price + public.compet_hotel_basic + public.tiered_anchor_config",
+            rows=read("stay_competitors"), values=dict(current_tiers=read("stay_tiers"), anchor=None, currency=None),
+            quality_flags=["comparison_unverified", "currency_unknown", "config_current_only"],
+            missing_reason="当前名单不能证明历史分层。缺产品条款映射、原币、可订状态和首次可见时间，禁止计算锚价。")
+        execution = EvidenceSection(
+            source="public.price_command", rows=read("stay_commands"), values=dict(effective_price=None),
+            quality_flags=["execution_unverified"], missing_reason="当日档前指令及核验值不能单独证明产品渠道生效价。")
+        inventory = EvidenceSection(
+            source="public.room_type_inventory + etl.room_inventory", rows=read("stay_inventory"),
+            values=dict(sellable_rooms=None), quality_flags=["sellable_unverified"],
+            missing_reason="当前全店及房型可用数缺少历史版本、渠道约束与可售口径确认。")
+        target = EvidenceSection(
+            source="public.market_segment_budget", rows=read("stay_budget"),
+            values=dict(online_target_rooms=None), quality_flags=["target_unverified"],
+            missing_reason="当前预算间夜不能代替指定抵达日线上目标。")
+    limits.quality_flags = ["config_current_only"]
+    sections.update(posted_prices=listings, price_limits=limits, competitor_quotes=competitors,
+                    execution=execution, inventory=inventory, sales_target=target)
+    return hotel, sections
+
+
+def query_stay_evidence(ontology: Ontology, engine: Engine, *, hotel_id: int, stay_date: str,
+                        observation: CaptureSlotObservation) -> StayEvidenceResult:
+    hotel, sections = read_sections(ontology, engine, hotel_id=hotel_id, stay_date=stay_date, observation=observation)
+    flags = list(dict.fromkeys(flag for section in sections.values() for flag in section.quality_flags))
+    slot = CaptureSlotObservation.model_validate(observation)
+    day = parse_date("stay_date", stay_date)
+    return StayEvidenceResult(hotel_id=hotel_id, hotel_name=hotel["hotel_name"], stay_date=day, observation=slot,
+                              days_before_arrival=(day - slot.capture_date).days, retrieved_at=datetime.now(timezone.utc),
+                              ontology_version=ontology.version, quality_flags=flags,
+                              quality_notes=ontology.flag_notes(flags), **sections)

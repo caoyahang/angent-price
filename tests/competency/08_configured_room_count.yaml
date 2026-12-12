@@ -1,0 +1,9 @@
+question: 北京泛太平洋当前配置多少间房？
+status: confirmed
+answer_source: 开发手册.html#reconciliation
+calls:
+  - tool: configured_room_count
+    args: {hotel_id: 35}
+    expect:
+      equals: {value: 220, evidence.0.source: public.hotel_basic_config}
+      contains: {quality_flags: [config_current_only]}

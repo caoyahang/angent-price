@@ -1,0 +1,200 @@
+defaults:
+  market_roots: {online: Subtotal_Public, offline: Offline_FIT, group: Group}
+  timezone: Asia/Shanghai
+  status: unverified
+  note: 业务库没有酒店时区字段，暂按北京时间解释。
+tables:
+  - id: otb_hourly
+    table: etl.otb_hourly_snapshots
+    columns: [id, hotel_id, target_date, capture_date, capture_hour, sub_market, otb_rooms, created_at, updated_at]
+    timezone: default
+    history: unknown
+    visibility: 有观测小时档，整批首次可见时间、历史保留期和覆盖规则待核。
+    status: unverified
+    owner: 亚航
+    hotel_total_market: _HOTEL_TOTAL_
+  - id: segment_tree
+    table: public.hotel_segment_tree
+    columns: [hotel_id, segment_code, segment_name, parent_code, is_active, market_codes, created_at, updated_at]
+    timezone: default
+    history: "no"
+    visibility: 当前配置，源表未提供生效期和历史版本。
+    status: unverified
+    owner: 亚航
+  - id: hotel_config
+    table: public.hotel_basic_config
+    columns: [hotel_id, hotel_name, city_name, is_active, total_rooms]
+    timezone: default
+    history: "no"
+    visibility: 返回当前配置，源表未提供生效期。
+    status: verified
+    owner: 亚航
+  - id: legacy_decision
+    table: public.sys_sugg_price
+    columns: [id, hotel_id, target_date, task_id, capture_date, pricing_context, system_suggested_BAR_price, BAR_price]
+    timezone: default
+    history: unknown
+    visibility: 保留多笔建议，历史保留期和 capture_date 的含义待核。
+    status: unverified
+    owner: 亚航
+  - id: legacy_explanation
+    table: public.sys_sugg_price_explanation
+    columns: [id, task_id, pricing_strategy, extra_data]
+    timezone: default
+    history: unknown
+    visibility: 以 task_id 关联旧建议，保留期及写入时点待核。
+    status: unverified
+    owner: 亚航
+  - id: demo_rate_product
+    table: revmoment_semantic.rate_product
+    columns: [product_id, hotel_id, room_type, channel, meal, cancel_policy, tax_included, occupancy]
+    timezone: UTC
+    history: "no"
+    visibility: 合成样本以独立产品 ID 标识一组固定售卖条件。真实映射须核实历史产品条款。
+    status: verified
+    owner: RevMoment
+  - id: demo_competitor
+    table: revmoment_semantic.hotel_competitor
+    columns: [id, subject_hotel_id, competitor_hotel_id, tier, valid_from, valid_to, recorded_at]
+    timezone: UTC
+    history: "yes"
+    visibility: SQLite 演示关系按登记时间和生效期筛选。
+    status: verified
+    owner: RevMoment
+  - id: demo_comparability
+    table: revmoment_semantic.product_comparability
+    columns: [id, subject_product_id, competitor_product_id, valid_from, valid_to, recorded_at]
+    timezone: UTC
+    history: "yes"
+    visibility: SQLite 演示映射按登记时间和生效期筛选。
+    status: verified
+    owner: RevMoment
+  - id: demo_quote
+    table: revmoment_semantic.quote_observation
+    columns: [quote_id, product_id, stay_date, price, currency, bookable, observed_at, available_at, source]
+    timezone: UTC
+    history: "yes"
+    visibility: SQLite 样本报价以 available_at 记录首次可见时间，observed_at 与 available_at 均须不晚于决策截止点。
+    status: verified
+    owner: RevMoment
+  - id: stay_model
+    table: public.prediction_output
+    columns: [id, hotel_id, capture_date, target_date, sub_market_name, predicted_room_occupied, created_at, updated_at]
+    timezone: default
+    history: unknown
+    visibility: 同日模型总量留存行，可能后续覆盖，历史首见待核。
+    status: unverified
+    owner: RevMoment
+  - id: stay_empirical
+    table: public.prediction_empirical_output
+    columns: [id, hotel_id, capture_date, target_date, sub_market_name, empirical_rooms, empirical_pickup, created_at, updated_at]
+    timezone: default
+    history: unknown
+    visibility: 实证原值及展示精度分别保留，历史首见待核。
+    status: unverified
+    owner: RevMoment
+  - id: daily_pace
+    table: public.dynamic_input
+    columns: [id, hotel_id, target_date, capture_date, sub_market_name, OTB, capture_datetime]
+    timezone: default
+    history: unknown
+    visibility: 日级留存可复算同星期同提前期，首次可见和日值历史版本待核。
+    status: unverified
+    owner: RevMoment
+  - id: room_forecast
+    table: public.room_type_forecast
+    columns: [id, hotel_id, target_date, capture_date, room_type, otb_rooms, sellable_rooms, captured_at, update_time]
+    timezone: default
+    history: unknown
+    visibility: 日级房型占用；可售字段未填时保留空值。
+    status: unverified
+    owner: RevMoment
+  - id: room_configuration
+    table: public.hotel_room_type
+    columns: [id, hotel_id, room_type_code, room_type_name, room_count, is_active]
+    timezone: default
+    history: "no"
+    visibility: 当前配置读数用于房态显示口径，缺历史版本。
+    status: unverified
+    owner: RevMoment
+  - id: posted_price
+    table: public.platform_price
+    columns: [id, hotel_id, target_date, role, competitor_hotel_id, platform, room_type, price, capture_date, captured_at, update_time]
+    timezone: default
+    history: unknown
+    visibility: 原始抓取挂牌，原币、可订和首次可见需要另取。
+    status: unverified
+    owner: RevMoment
+  - id: walkin_limits
+    table: public.threshold_table
+    columns: [id, hotel_id, updated_at, full_house_rooms, calendar_occ_busy_lower, bar_lower_threshold, bar_upper_threshold, walkin_otb_tier]
+    timezone: default
+    history: "no"
+    visibility: 当前登记限价，历史生效版本待核。
+    status: unverified
+    owner: RevMoment
+  - id: competitor_directory
+    table: public.compet_hotel_basic
+    columns: [compet_id, compet_hotel_name]
+    timezone: default
+    history: unknown
+    visibility: 当前竞对名称供核对，不能按名称推断产品对应关系。
+    status: unverified
+    owner: RevMoment
+  - id: tier_config
+    table: public.tiered_anchor_config
+    columns: [id, hotel_id, tier1_competitors, tier2_competitors, is_active, updated_at]
+    timezone: default
+    history: unknown
+    visibility: 当前分层名单，历史登记和产品映射待核。
+    status: unverified
+    owner: RevMoment
+  - id: command
+    table: public.price_command
+    columns: [id, hotel_id, target_date, platform, room_type, breakfast, status, price, verified_price, executed_at]
+    timezone: default
+    history: unknown
+    visibility: 指令核验不能单独证明实际生效。
+    status: unverified
+    owner: RevMoment
+  - id: inventory
+    table: public.room_type_inventory
+    columns: [id, hotel_id, date, room_type_code, available_rooms, physical_rooms, updated_at]
+    timezone: default
+    history: unknown
+    visibility: 当前房型可用数，渠道约束待核。
+    status: unverified
+    owner: RevMoment
+  - id: hotel_inventory
+    table: etl.room_inventory
+    columns: [id, hotel_id, date, available_rooms, physical_rooms]
+    timezone: default
+    history: unknown
+    visibility: 全店当前可用数，未提供观测时间。
+    status: unverified
+    owner: RevMoment
+  - id: segment_budget
+    table: public.market_segment_budget
+    columns: [id, hotel_id, budget_date, segment_code, room_nights, updated_at]
+    timezone: default
+    history: unknown
+    visibility: 当前预算间夜，目标口径待核。
+    status: unverified
+    owner: RevMoment
+reconciliations:
+  - hotel_id: 35
+    metric: online_otb
+    market_set: [DIS, OTA]
+    sample: 2026-12-12 抵达日，2026-12-03 08 时档
+    conclusion: 线上在手 38 间。
+    document: 开发手册.html#reconciliation
+open_issues:
+  - id: dir_membership
+    hotel_id: 33
+    metric: online_otb
+    node: DIR
+    question: DIR（前台散客、预订部、员工）是否属于线上散客
+    owner: 亚航和 33 号店经理
+    status: open
+    opened_on: "2026-12-10"
+    document: 开发手册.html#open-questions

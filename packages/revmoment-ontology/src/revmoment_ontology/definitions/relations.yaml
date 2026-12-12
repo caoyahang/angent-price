@@ -1,0 +1,106 @@
+# 关系：实体之间怎么连。temporal 为 true 的关系带生效期和登记时间，按“当时有效且已登记”的版本取。
+- id: competes_with
+  name: 竞对关系
+  definition: 本店把另一家酒店列为高阶或低阶竞对。关系属于本店，由经理确认。
+  from: hotel
+  to: hotel
+  temporal: true
+  attributes:
+    tier: high（高阶）或 low（低阶）
+
+- id: comparable_to
+  name: 可比产品
+  definition: 竞对的某个产品与本店的公开价产品可比，经理登记同档产品对应；查询时再核对房型档次、渠道、餐食、退改、含税和入住人数。
+  from: rate_product
+  to: rate_product
+  temporal: true
+
+- id: offers
+  name: 酒店提供产品
+  definition: 产品属于哪家酒店。
+  from: hotel
+  to: rate_product
+
+- id: observes
+  name: 报价属于产品
+  definition: 一条报价观测对应一个产品和一个抵达日。
+  from: quote_observation
+  to: rate_product
+
+- id: snapshot_of
+  name: 在手属于经营单元
+  definition: 一条在手快照对应一个抵达日经营单元。
+  from: otb_snapshot
+  to: stay_unit
+
+- id: hotel_room
+  name: 酒店配置房型
+  from: hotel
+  to: room_type
+  definition: 酒店配置房型，映射缺失时保留源范围。
+
+- id: hotel_market
+  name: 酒店配置市场树
+  from: hotel
+  to: market_segment
+  definition: 酒店配置市场树，映射缺失时保留源范围。
+
+- id: market_snapshot
+  name: 在手按市场归集
+  from: otb_snapshot
+  to: market_segment
+  definition: 在手按市场归集，映射缺失时保留源范围。
+
+- id: inventory_room
+  name: 房型库存按房型归集
+  from: inventory_snapshot
+  to: room_type
+  definition: 房型库存按房型归集，映射缺失时保留源范围。
+
+- id: inventory_stay
+  name: 库存对应住宿夜
+  from: inventory_snapshot
+  to: stay_unit
+  definition: 库存对应住宿夜，映射缺失时保留源范围。
+
+- id: forecast_stay
+  name: 预测对应抵达日
+  from: forecast_snapshot
+  to: stay_unit
+  definition: 预测对应抵达日，映射缺失时保留源范围。
+
+- id: target_market
+  name: 分市场目标对应客源范围
+  from: sales_target
+  to: market_segment
+  definition: 分市场目标对应客源范围，映射缺失时保留源范围。
+
+- id: target_stay
+  name: 目标对应抵达日
+  from: sales_target
+  to: stay_unit
+  definition: 目标对应抵达日，映射缺失时保留源范围。
+
+- id: policy_hotel
+  name: 政策适用于指定酒店
+  from: price_policy
+  to: hotel
+  definition: 政策适用于指定酒店，映射缺失时保留源范围。
+
+- id: product_channel
+  name: 房价产品通过指定渠道销售
+  from: rate_product
+  to: channel
+  definition: 房价产品通过指定渠道销售，映射缺失时保留源范围。
+
+- id: product_room
+  name: 房价产品对应房型
+  from: rate_product
+  to: room_type
+  definition: 房价产品对应房型，映射缺失时保留源范围。
+
+- id: price_product
+  name: 本店价格依产品条款核对归属
+  from: price_observation
+  to: rate_product
+  definition: 本店价格依产品条款核对归属，映射缺失时保留源范围。

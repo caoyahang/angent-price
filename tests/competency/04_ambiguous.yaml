@@ -1,0 +1,9 @@
+question: 用户只说泛太平洋时，酒店匹配是否有歧义？
+status: draft
+answer_source: tests/fixtures/synthetic/business_synthetic.json
+calls:
+  - tool: get_entity
+    args: {entity_type: hotel, query: 泛太平洋}
+    expect:
+      equals: {ambiguous: true}
+      contains: {"matches.*.hotel_id": [35, 9001], hint: [请先向用户确认]}

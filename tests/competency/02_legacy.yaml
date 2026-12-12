@@ -1,0 +1,13 @@
+question: 同店同抵达日有多笔建议时，如何精确引用 145719 保存的缺项标志？
+status: confirmed
+answer_source: 开发手册.html#reconciliation
+calls:
+  - tool: get_entity
+    args: {entity_type: decision, hotel_id: 35, stay_date: "2026-12-12"}
+    expect:
+      equals: {matches.0.hotel_id: 35, matches.length: 20}
+  - tool: get_entity
+    args: {entity_type: decision, source_id: 145719}
+    expect:
+      equals: {matches.length: 1, matches.0.source_id: 145719, matches.0.data_quality.is_otb_incomplete: true}
+      contains: {quality_flags: [legacy_flag_semantics_unverified]}

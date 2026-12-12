@@ -1,0 +1,25 @@
+# 影响关系：一个数变化时，另一个数或业务状态通常怎么变。只描述“世界是什么样的”，
+# 不写“该怎么定价”（那是 Skill 的事）。全部为草案，需收益专家确认后改为 confirmed。
+- id: pace_signals_demand
+  name: 进单节奏反映需求强弱
+  definition: 同提前天数下，线上进单快于相似日，说明该抵达日的需求强于常态；慢于相似日，说明偏弱。
+  from: pickup_pace
+  to: demand_strength
+  direction: positive
+  condition: 相似日真实样本数达到下限（下限待专家定）
+
+- id: high_anchor_drives_pressure
+  name: 高阶竞对降价加大本店压力
+  definition: 高阶竞对最低可比价越低，越接近或低于本店价格，本店的价格竞争压力越大。
+  from: high_tier_min_comparable_price
+  to: price_pressure
+  direction: negative
+  condition: 比较前确认产品可比、报价可订
+
+- id: pressure_slows_pickup
+  name: 价格压力拖慢线上进单
+  definition: 价格竞争压力大时，本店线上进单通常放慢。
+  from: price_pressure
+  to: pickup_pace
+  direction: negative
+  condition: 团队和协议客进单不受公开价直接影响，单独看

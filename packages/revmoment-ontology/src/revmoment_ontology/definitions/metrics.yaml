@@ -1,0 +1,350 @@
+# 指标描述业务口径。查询参数和返回类型由本体包的业务接口定义。
+- id: high_tier_min_comparable_price
+  name: 高阶竞对最低可比价
+  definition: >-
+    决策时点有效的高阶竞对中，与本店指定公开价产品可比的产品，
+    各取截至该时点已抓取且已可见的最后一条报价。仅对可订、同条件的人民币公开房价取最低值。
+  unit: CNY
+  grain: [hotel, stay_unit, rate_product]
+  inputs: [competes_with, comparable_to, quote_observation]
+  as_of_rule: >-
+    竞对关系和产品对应取当时有效且已登记的版本；
+    报价的 observed_at 和 available_at 均不晚于 as_of，按 observed_at、available_at 依次选取最新报价。两项时间同时并列时排除该产品，逐条列出所有并列源行，即使金额相同。
+  sources: [demo_rate_product, demo_competitor, demo_comparability, demo_quote]
+  edge_cases:
+    - 同层重复登记只计算一次；同时登记为多个有效层级时排除该竞对并列出冲突记录
+    - 某竞对的最新报价不可订时剔除，在 excluded 里写明原因，不回退到更早的可订报价
+    - 报价晚到（抓取早于 as_of，但系统可见晚于 as_of）不计入
+    - 比对房型档次、渠道、餐食、退改、含税和入住人数，任何条件不符即排除
+    - 缺少已确认汇率时排除异币报价，保留原币种、金额和源行；同产品不回退到旧的人民币报价
+    - 没有任何可比报价时返回空值，不用其他产品或当前值代替
+
+- id: low_tier_max_comparable_price
+  name: 低阶竞对最高可比价
+  definition: >-
+    决策时点有效的低阶竞对中，与本店指定公开价产品可比的产品，
+    各取截至该时点已抓取且已可见的最后一条报价。仅对可订、同条件的人民币公开房价取最高值。
+  unit: CNY
+  grain: [hotel, stay_unit, rate_product]
+  inputs: [competes_with, comparable_to, quote_observation]
+  as_of_rule: 同高阶竞对最低可比价。
+  sources: [demo_rate_product, demo_competitor, demo_comparability, demo_quote]
+  edge_cases:
+    - 处理方式同高阶竞对最低可比价
+
+- id: breakeven_volume_lift
+  name: 降价保本所需增量
+  definition: >-
+    从现价降到候选价，销量至少要增加的比例，房费收入才不低于维持现价。
+    公式：现价 ÷ 候选价 − 1。例如 1,099 元降到 988 元，约为 11.2%。
+  unit: ratio
+  grain: [hotel, stay_unit, rate_product]
+  inputs: [price_observation]
+  as_of_rule: 不读数据，只用传入的两个价格。
+  sources: []
+  edge_cases:
+    - 假设佣金率相同，不计其他变动成本和退订重订；考虑这些因素时门槛更高
+    - 候选价不低于现价时不适用
+
+- id: online_otb
+  name: 线上在手
+  definition: 指定抵达日的线上散客已订房量，按该店门店树线上散客节点下各启用末级节点的市场代码并集计算。
+  unit: rooms
+  grain: [hotel, stay_unit]
+  inputs: [otb_snapshot]
+  as_of_rule: 按最新或指定小时档读留存记录。决策截止时已经可见的快照须有整批首次可见时间与修订历史；当前缺少这项证据，线上与全店历史房量均返回缺项。
+  sources: [hotel_config, segment_tree, otb_hourly]
+  edge_cases:
+    - 映射市场必须来自同一小时档，缺市场或房数时返回空值，明确记录为零时才按零计算
+    - 市场记录重复时保留来源并标明缺项。全店在手独立取同档汇总行，单独返回房数、来源或缺项原因
+    - 在手为非负房数。线上市场出现负值时，涉及的分支小计和线上合计留空。全店汇总为负时，全店房量留空。两种情况都保留异常源行原值
+
+- id: pickup_pace
+  name: 进单节奏
+  definition: 同提前天数下，本店线上在手与相似日参考在手之比。
+  unit: ratio
+  grain: [hotel, stay_unit]
+  inputs: [online_otb, otb_snapshot]
+  as_of_rule: 本店在手和相似日样本都只用 as_of 前已可见的数据。
+  sources: [otb_hourly]
+  edge_cases:
+    - 相似日真实样本数不足时返回空值和原因；加权合成记录不算真实样本
+
+- id: configured_room_count
+  name: 配置房量
+  definition: 酒店基础配置里当前登记的总房间数，粒度为酒店。
+  unit: rooms
+  grain: [hotel]
+  inputs: [hotel]
+  as_of_rule: 读取酒店当前配置，不按抵达日或历史时点筛选。
+  sources: [hotel_config]
+  edge_cases:
+    - 基础配置没有历史版本，返回当前配置及 config_current_only 标志。
+    - 未配置房量时返回空值和原因。
+
+- id: net_pickup_rooms
+  name: 净进单
+  status: draft
+  definition: 同酒店、同抵达日、同一个源市场或全店汇总范围，结束档在手减起始档在手。可为负数，单位为间。
+  unit: rooms
+  grain: [hotel, stay_unit, otb_snapshot]
+  inputs: [otb_snapshot, snapshot_of]
+  as_of_rule: 两个指定留存小时档。当前源缺整批首次可见时间和修订历史，无法回放任意历史决策截止点。
+  sources: [otb_hourly]
+  edge_cases:
+    - 两端均须有唯一有效的非负房数。任一端缺行、空值、重复或负值时返回空，等值时返回零。
+    - 全店与单市场属于交叠统计范围，分别解释。
+    - 快照只能证明在手变化，订单变更明细用于核实取消、改期或其他调整。
+
+# 工作簿草案。案例输入与源行见 tests/fixtures/workbook/case_metrics.json。
+- id: forecast_remaining_rooms
+  name: 预测剩余进单
+  status: draft
+  definition: 预测终值 − 同范围在手
+  unit: rooms
+  grain:
+  - hotel
+  - stay_unit
+  inputs: [forecast_snapshot, otb_snapshot]
+  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
+  sources: [stay_model, stay_empirical, otb_hourly]
+  edge_cases:
+  - 缺少必要输入时留空。真实零值保留。
+- id: market_forecast_total
+  name: 分市场实证终值合计
+  status: draft
+  definition: 线上、线下与团队精确终值的合计。生产总量行与分组分别保留，展示精度独立。
+  unit: rooms
+  grain:
+  - hotel
+  - stay_unit
+  inputs: [forecast_snapshot, market_segment]
+  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
+  sources: [stay_empirical]
+  edge_cases:
+  - 缺少必要输入时留空。真实零值保留。
+- id: legacy_task_coverage
+  name: 旧版全店任务覆盖
+  status: draft
+  definition: 全市场参考进单均值 ÷ 全店剩余
+  unit: ratio
+  grain:
+  - hotel
+  - stay_unit
+  inputs: [sales_target, hotel_otb]
+  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
+  sources: []
+  edge_cases:
+  - 缺少必要输入时留空。分母为零或非正数时留空并给原因。
+- id: online_remaining_rooms
+  name: 线上剩余任务
+  status: draft
+  definition: 线上目标 − 线上在手
+  unit: rooms
+  grain:
+  - hotel
+  - stay_unit
+  inputs: [online_target_rooms, online_otb]
+  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
+  sources: []
+  edge_cases:
+  - 缺少必要输入时留空。真实零值保留。
+- id: online_target_rooms
+  name: 线上最终目标
+  status: draft
+  definition: max(0, 满房目标 − 线下终值 − 团队在手)
+  unit: rooms
+  grain:
+  - hotel
+  - stay_unit
+  inputs: [sales_target, forecast_snapshot, group_otb]
+  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
+  sources: []
+  edge_cases:
+  - 缺少必要输入时留空。真实零值保留。
+- id: online_task_coverage
+  name: 线上任务参考
+  status: draft
+  definition: 线上参考进单均值 ÷ 线上剩余任务，限制在 0–1
+  unit: ratio
+  grain:
+  - hotel
+  - stay_unit
+  inputs: [online_remaining_rooms, otb_snapshot]
+  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
+  sources: []
+  edge_cases:
+  - 缺少必要输入时留空。分母为零或非正数时留空并给原因。
+- id: transient_otb_pace
+  name: 散客在手 Pace
+  status: draft
+  definition: (线上在手 + 线下在手) ÷ 历史散客平均在手。留存档排除团队，历史按观测日前364天内同星期同提前期最近16个完整抵达日取样，缺样本、市场重叠或分母非正时留空。
+  unit: ratio
+  grain:
+  - hotel
+  - stay_unit
+  inputs: [online_otb, offline_otb, historical_transient_mean]
+  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
+  sources: [daily_pace, otb_hourly, segment_tree]
+  edge_cases:
+  - 缺少必要输入时留空。分母为零或非正数时留空并给原因。
+- id: competitor_price_gap
+  name: 竞对价差
+  status: draft
+  definition: 本店价 − 同条件参照价
+  unit: CNY
+  grain:
+  - hotel
+  - stay_unit
+  inputs: [price_observation, quote_observation]
+  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
+  sources: []
+  edge_cases:
+  - 缺少必要输入时留空。真实零值保留。
+- id: quote_change_rate
+  name: 单条报价变动比例
+  status: draft
+  definition: (新报价 − 原报价) ÷ 原报价
+  unit: ratio
+  grain:
+  - hotel
+  - stay_unit
+  inputs: [quote_observation]
+  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
+  sources: []
+  edge_cases:
+  - 缺少必要输入时留空。分母为零或非正数时留空并给原因。
+- id: room_balance
+  name: 账面房量差
+  status: draft
+  definition: 所选口径房量 − 已占房量
+  unit: rooms
+  grain:
+  - hotel
+  - stay_unit
+  inputs: [room_type, inventory_snapshot]
+  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
+  sources: [room_forecast, room_configuration]
+  edge_cases:
+  - 缺少必要输入时留空。真实零值保留。
+- id: band_task_gap
+  name: 价格带任务缺口
+  status: draft
+  definition: 线上剩余任务 − 已登记的真实样本P25
+  unit: rooms
+  grain:
+  - hotel
+  - stay_unit
+  inputs: [online_remaining_rooms, otb_snapshot]
+  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
+  sources: []
+  edge_cases:
+  - 缺少必要输入时留空。真实零值保留。
+- id: budget_attainment
+  name: 预算完成率
+  status: draft
+  definition: 实际客房收入 ÷ 同期同口径预算
+  unit: ratio
+  grain:
+  - hotel
+  inputs: [sales_target, stay_unit]
+  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
+  sources: []
+  edge_cases:
+  - 缺少必要输入时留空。分母为零或非正数时留空并给原因。
+- id: occupancy_rate
+  name: 入住率
+  status: draft
+  definition: 售出间夜 ÷ 可售间夜
+  unit: ratio
+  grain:
+  - hotel
+  inputs: [inventory_snapshot, stay_unit]
+  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
+  sources: []
+  edge_cases:
+  - 缺少必要输入时留空。分母为零或非正数时留空并给原因。
+- id: average_daily_rate
+  name: 平均房价
+  status: draft
+  definition: 客房收入 ÷ 售出间夜
+  unit: CNY
+  grain:
+  - hotel
+  inputs: [stay_unit]
+  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
+  sources: []
+  edge_cases:
+  - 缺少必要输入时留空。分母为零或非正数时留空并给原因。
+- id: revpar
+  name: 每间可售房收入
+  status: draft
+  definition: 客房收入 ÷ 可售间夜
+  unit: CNY
+  grain:
+  - hotel
+  inputs: [inventory_snapshot, stay_unit]
+  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
+  sources: []
+  edge_cases:
+  - 缺少必要输入时留空。分母为零或非正数时留空并给原因。
+
+- id: hotel_otb
+  name: 全店在手
+  definition: 独立读取同档全店汇总行。
+  unit: rooms
+  grain: [hotel, stay_unit]
+  inputs: [otb_snapshot]
+  sources: [otb_hourly]
+  as_of_rule: 留存档对账，首次可见时间待核。
+  edge_cases: [缺行、重复或样本不足时留空]
+
+- id: offline_otb
+  name: 线下散客在手
+  definition: 线下散客末级市场代码去重后加总。
+  unit: rooms
+  grain: [hotel, stay_unit]
+  inputs: [market_segment, otb_snapshot]
+  sources: [segment_tree, otb_hourly]
+  as_of_rule: 留存档对账，首次可见时间待核。
+  edge_cases: [缺行、重复或样本不足时留空]
+
+- id: group_otb
+  name: 团队在手
+  definition: 团队末级市场代码去重后加总。
+  unit: rooms
+  grain: [hotel, stay_unit]
+  inputs: [market_segment, otb_snapshot]
+  sources: [segment_tree, otb_hourly]
+  as_of_rule: 留存档对账，首次可见时间待核。
+  edge_cases: [缺行、重复或样本不足时留空]
+
+- id: historical_transient_mean
+  name: 历史散客平均在手
+  definition: 过去364天同星期同提前期且市场完整的最近16个已抵达日散客在手均值。
+  unit: rooms
+  grain: [hotel, stay_unit]
+  inputs: [market_segment, otb_snapshot]
+  sources: [daily_pace, segment_tree]
+  as_of_rule: 留存档对账，首次可见时间待核。
+  edge_cases: [缺行、重复或样本不足时留空]
+
+- id: model_forecast_rooms
+  name: 日历模型预测
+  definition: 同日留存的唯一全店模型预测原值。
+  unit: rooms
+  grain: [hotel, stay_unit]
+  inputs: [forecast_snapshot]
+  sources: [stay_model]
+  as_of_rule: 留存档对账，首次可见时间待核。
+  edge_cases: [缺行、重复或样本不足时留空]
+
+- id: empirical_forecast_rooms
+  name: 实证预测
+  definition: 同日留存的唯一全店实证预测原值。
+  unit: rooms
+  grain: [hotel, stay_unit]
+  inputs: [forecast_snapshot]
+  sources: [stay_empirical]
+  as_of_rule: 留存档对账，首次可见时间待核。
+  edge_cases: [缺行、重复或样本不足时留空]

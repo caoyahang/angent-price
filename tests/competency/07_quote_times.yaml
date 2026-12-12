@@ -1,0 +1,13 @@
+question: SQLite 演示中，晚到和不可订的报价如何改变竞对锚价？
+status: draft
+answer_source: tests/fixtures/synthetic/quotes_synthetic.json
+calls:
+  - tool: query_comparable_quotes
+    args: {hotel_id: 35, stay_date: "2026-12-12", as_of: "2026-12-05T10:00:00+08:00", product_id: P35-STD}
+    expect: {equals: {anchor.amount: "1218.00", anchor.currency: CNY}, contains: {"included.*.quote_id": [q1, q5]}}
+  - tool: query_comparable_quotes
+    args: {hotel_id: 35, stay_date: "2026-12-12", as_of: "2026-12-05T11:00:00+08:00", product_id: P35-STD}
+    expect: {equals: {anchor.amount: "1180.00", anchor.currency: CNY}, contains: {"included.*.quote_id": [q2, q5]}}
+  - tool: query_comparable_quotes
+    args: {hotel_id: 35, stay_date: "2026-12-12", as_of: "2026-12-05T11:30:00+08:00", product_id: P35-STD}
+    expect: {equals: {anchor.amount: "1150.00", anchor.currency: CNY}, contains: {"included.*.quote_id": [q6]}}

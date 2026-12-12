@@ -1,0 +1,168 @@
+{
+  "exported_at": "2026-12-10T07:15:23.838558+00:00",
+  "sql": "SELECT hotel_id, hotel_name, city_name, is_active, total_rooms\n        FROM public.hotel_basic_config ORDER BY hotel_id",
+  "row_count": 23,
+  "rows": [
+    {
+      "hotel_id": 1,
+      "hotel_name": "南京维景国际大酒店",
+      "city_name": null,
+      "is_active": false,
+      "total_rooms": 536
+    },
+    {
+      "hotel_id": 3,
+      "hotel_name": "北京丽都维景酒店",
+      "city_name": null,
+      "is_active": false,
+      "total_rooms": 10
+    },
+    {
+      "hotel_id": 4,
+      "hotel_name": "北京维景国际大酒店",
+      "city_name": "北京",
+      "is_active": false,
+      "total_rooms": 425
+    },
+    {
+      "hotel_id": 5,
+      "hotel_name": "重庆丽苑维景酒店",
+      "city_name": "重庆",
+      "is_active": false,
+      "total_rooms": null
+    },
+    {
+      "hotel_id": 6,
+      "hotel_name": "南宁荔园维景国际大酒店",
+      "city_name": "南宁",
+      "is_active": false,
+      "total_rooms": null
+    },
+    {
+      "hotel_id": 8,
+      "hotel_name": "上海虹桥维景酒店",
+      "city_name": "上海",
+      "is_active": false,
+      "total_rooms": null
+    },
+    {
+      "hotel_id": 9,
+      "hotel_name": "上海虹桥睿景酒店(国家会展中心店)",
+      "city_name": "上海",
+      "is_active": false,
+      "total_rooms": null
+    },
+    {
+      "hotel_id": 11,
+      "hotel_name": "重庆维景国际大酒店",
+      "city_name": null,
+      "is_active": false,
+      "total_rooms": 32
+    },
+    {
+      "hotel_id": 13,
+      "hotel_name": "北京广安门维景国际大酒店",
+      "city_name": "北京",
+      "is_active": false,
+      "total_rooms": 217
+    },
+    {
+      "hotel_id": 14,
+      "hotel_name": "香港九龙维景酒店",
+      "city_name": "香港",
+      "is_active": false,
+      "total_rooms": 333
+    },
+    {
+      "hotel_id": 15,
+      "hotel_name": "香港君怡酒店(尖沙咀维景酒店)",
+      "city_name": "香港",
+      "is_active": false,
+      "total_rooms": 32
+    },
+    {
+      "hotel_id": 16,
+      "hotel_name": "香港旺角维景酒店",
+      "city_name": null,
+      "is_active": false,
+      "total_rooms": 430
+    },
+    {
+      "hotel_id": 17,
+      "hotel_name": "旺角睿景酒店",
+      "city_name": "香港",
+      "is_active": false,
+      "total_rooms": 333
+    },
+    {
+      "hotel_id": 18,
+      "hotel_name": "香港湾仔睿景酒店",
+      "city_name": "香港",
+      "is_active": false,
+      "total_rooms": 333
+    },
+    {
+      "hotel_id": 20,
+      "hotel_name": "澳门维景酒店",
+      "city_name": "澳门",
+      "is_active": false,
+      "total_rooms": 222
+    },
+    {
+      "hotel_id": 33,
+      "hotel_name": "广州澳斯特精选酒店(太古汇岗顶地铁站店)",
+      "city_name": null,
+      "is_active": true,
+      "total_rooms": 175
+    },
+    {
+      "hotel_id": 34,
+      "hotel_name": "华辉酒店惠州高铁站店",
+      "city_name": "惠州",
+      "is_active": false,
+      "total_rooms": 84
+    },
+    {
+      "hotel_id": 35,
+      "hotel_name": "北京泛太平洋酒店",
+      "city_name": "北京",
+      "is_active": true,
+      "total_rooms": 220
+    },
+    {
+      "hotel_id": 36,
+      "hotel_name": "枫尚酒店（三阳路地铁站店）",
+      "city_name": null,
+      "is_active": false,
+      "total_rooms": 39
+    },
+    {
+      "hotel_id": 37,
+      "hotel_name": "xxx酒店",
+      "city_name": null,
+      "is_active": false,
+      "total_rooms": 220
+    },
+    {
+      "hotel_id": 38,
+      "hotel_name": "苏州独墅湖世尊酒店",
+      "city_name": null,
+      "is_active": true,
+      "total_rooms": 297
+    },
+    {
+      "hotel_id": 39,
+      "hotel_name": "南京老门东金陵文璟酒店（夫子庙店）",
+      "city_name": null,
+      "is_active": true,
+      "total_rooms": 69
+    },
+    {
+      "hotel_id": 40,
+      "hotel_name": "丽江维景雅阁璞邸酒店（雅阁酒店）",
+      "city_name": null,
+      "is_active": false,
+      "total_rooms": 218
+    }
+  ]
+}

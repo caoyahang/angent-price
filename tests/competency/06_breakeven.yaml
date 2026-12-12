@@ -1,0 +1,9 @@
+question: 1099 降到 988 要多卖多少才保本？
+status: confirmed
+answer_source: packages/revmoment-ontology/src/revmoment_ontology/definitions/metrics.yaml
+calls:
+  - tool: breakeven_volume_lift
+    args: {current_price: 1099, candidate_price: 988}
+    expect:
+      equals: {value: 0.1123}
+      contains: {quality_flags: [assumes_same_commission_no_other_costs]}

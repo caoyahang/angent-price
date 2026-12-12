@@ -1,0 +1,306 @@
+{
+  "hotel": [
+    {
+      "hotel_id": 35,
+      "name": "本店",
+      "timezone": "Asia/Shanghai"
+    },
+    {
+      "hotel_id": 101,
+      "name": "竞对A",
+      "timezone": "Asia/Shanghai"
+    },
+    {
+      "hotel_id": 102,
+      "name": "竞对B",
+      "timezone": "Asia/Shanghai"
+    },
+    {
+      "hotel_id": 103,
+      "name": "竞对C",
+      "timezone": "Asia/Shanghai"
+    },
+    {
+      "hotel_id": 104,
+      "name": "竞对D",
+      "timezone": "Asia/Shanghai"
+    },
+    {
+      "hotel_id": 105,
+      "name": "竞对E",
+      "timezone": "Asia/Shanghai"
+    }
+  ],
+  "hotel_competitor": [
+    {
+      "id": 1,
+      "subject_hotel_id": 35,
+      "competitor_hotel_id": 101,
+      "tier": "high",
+      "valid_from": "2026-10-31 16:00:00",
+      "valid_to": null,
+      "recorded_at": "2026-10-31 16:00:00",
+      "source": "经理确认"
+    },
+    {
+      "id": 2,
+      "subject_hotel_id": 35,
+      "competitor_hotel_id": 102,
+      "tier": "high",
+      "valid_from": "2026-10-31 16:00:00",
+      "valid_to": null,
+      "recorded_at": "2026-10-31 16:00:00",
+      "source": "经理确认"
+    },
+    {
+      "id": 3,
+      "subject_hotel_id": 35,
+      "competitor_hotel_id": 103,
+      "tier": "low",
+      "valid_from": "2026-10-31 16:00:00",
+      "valid_to": null,
+      "recorded_at": "2026-10-31 16:00:00",
+      "source": "经理确认"
+    },
+    {
+      "id": 4,
+      "subject_hotel_id": 35,
+      "competitor_hotel_id": 104,
+      "tier": "high",
+      "valid_from": "2026-12-05 16:00:00",
+      "valid_to": null,
+      "recorded_at": "2026-12-05 16:00:00",
+      "source": "经理确认"
+    },
+    {
+      "id": 5,
+      "subject_hotel_id": 35,
+      "competitor_hotel_id": 105,
+      "tier": "high",
+      "valid_from": "2026-10-31 16:00:00",
+      "valid_to": null,
+      "recorded_at": "2026-10-31 16:00:00",
+      "source": "经理确认"
+    }
+  ],
+  "product_comparability": [
+    {
+      "id": 1,
+      "subject_product_id": "P35-STD",
+      "competitor_product_id": "P101-STD",
+      "valid_from": "2026-10-31 16:00:00",
+      "valid_to": null,
+      "recorded_at": "2026-10-31 16:00:00",
+      "basis": "同档标准间"
+    },
+    {
+      "id": 2,
+      "subject_product_id": "P35-STD",
+      "competitor_product_id": "P102-STD",
+      "valid_from": "2026-10-31 16:00:00",
+      "valid_to": null,
+      "recorded_at": "2026-10-31 16:00:00",
+      "basis": "同档标准间"
+    },
+    {
+      "id": 3,
+      "subject_product_id": "P35-STD",
+      "competitor_product_id": "P103-STD",
+      "valid_from": "2026-10-31 16:00:00",
+      "valid_to": null,
+      "recorded_at": "2026-10-31 16:00:00",
+      "basis": "同档标准间"
+    },
+    {
+      "id": 4,
+      "subject_product_id": "P35-STD",
+      "competitor_product_id": "P104-STD",
+      "valid_from": "2026-10-31 16:00:00",
+      "valid_to": null,
+      "recorded_at": "2026-10-31 16:00:00",
+      "basis": "同档标准间"
+    }
+  ],
+  "quote_observation": [
+    {
+      "quote_id": "q1",
+      "product_id": "P101-STD",
+      "stay_date": "2026-12-12",
+      "price": "1218.00",
+      "currency": "CNY",
+      "bookable": true,
+      "observed_at": "2026-12-05 01:00:00",
+      "available_at": "2026-12-05 01:02:00",
+      "source": "竞对抓取",
+      "batch_id": null
+    },
+    {
+      "quote_id": "q2",
+      "product_id": "P101-STD",
+      "stay_date": "2026-12-12",
+      "price": "1180.00",
+      "currency": "CNY",
+      "bookable": true,
+      "observed_at": "2026-12-05 02:30:00",
+      "available_at": "2026-12-05 02:32:00",
+      "source": "竞对抓取",
+      "batch_id": null
+    },
+    {
+      "quote_id": "q3",
+      "product_id": "P101-STD",
+      "stay_date": "2026-12-12",
+      "price": "1180.00",
+      "currency": "CNY",
+      "bookable": false,
+      "observed_at": "2026-12-05 03:10:00",
+      "available_at": "2026-12-05 03:12:00",
+      "source": "竞对抓取",
+      "batch_id": null
+    },
+    {
+      "quote_id": "q4",
+      "product_id": "P101-NR",
+      "stay_date": "2026-12-12",
+      "price": "990.00",
+      "currency": "CNY",
+      "bookable": true,
+      "observed_at": "2026-12-05 02:00:00",
+      "available_at": "2026-12-05 02:02:00",
+      "source": "竞对抓取",
+      "batch_id": null
+    },
+    {
+      "quote_id": "q5",
+      "product_id": "P102-STD",
+      "stay_date": "2026-12-12",
+      "price": "1260.00",
+      "currency": "CNY",
+      "bookable": true,
+      "observed_at": "2026-12-05 01:30:00",
+      "available_at": "2026-12-05 01:32:00",
+      "source": "竞对抓取",
+      "batch_id": null
+    },
+    {
+      "quote_id": "q6",
+      "product_id": "P102-STD",
+      "stay_date": "2026-12-12",
+      "price": "1150.00",
+      "currency": "CNY",
+      "bookable": true,
+      "observed_at": "2026-12-05 02:50:00",
+      "available_at": "2026-12-05 03:20:00",
+      "source": "竞对抓取",
+      "batch_id": null
+    },
+    {
+      "quote_id": "q7",
+      "product_id": "P103-STD",
+      "stay_date": "2026-12-12",
+      "price": "838.00",
+      "currency": "CNY",
+      "bookable": true,
+      "observed_at": "2026-12-05 01:00:00",
+      "available_at": "2026-12-05 01:01:00",
+      "source": "竞对抓取",
+      "batch_id": null
+    },
+    {
+      "quote_id": "q8",
+      "product_id": "P104-STD",
+      "stay_date": "2026-12-12",
+      "price": "900.00",
+      "currency": "CNY",
+      "bookable": true,
+      "observed_at": "2026-12-05 01:00:00",
+      "available_at": "2026-12-05 01:01:00",
+      "source": "竞对抓取",
+      "batch_id": null
+    },
+    {
+      "quote_id": "q9",
+      "product_id": "P102-STD",
+      "stay_date": "2026-12-13",
+      "price": "700.00",
+      "currency": "CNY",
+      "bookable": true,
+      "observed_at": "2026-12-05 01:00:00",
+      "available_at": "2026-12-05 01:01:00",
+      "source": "竞对抓取",
+      "batch_id": null
+    }
+  ],
+  "rate_product": [
+    {
+      "product_id": "P35-STD",
+      "hotel_id": 35,
+      "room_type": "标准大床",
+      "channel": "OTA",
+      "meal": "无早",
+      "cancel_policy": "免费取消",
+      "tax_included": true,
+      "occupancy": 2
+    },
+    {
+      "product_id": "P101-STD",
+      "hotel_id": 101,
+      "room_type": "标准大床",
+      "channel": "OTA",
+      "meal": "无早",
+      "cancel_policy": "免费取消",
+      "tax_included": true,
+      "occupancy": 2
+    },
+    {
+      "product_id": "P101-NR",
+      "hotel_id": 101,
+      "room_type": "标准大床",
+      "channel": "OTA",
+      "meal": "无早",
+      "cancel_policy": "不可取消",
+      "tax_included": true,
+      "occupancy": 2
+    },
+    {
+      "product_id": "P102-STD",
+      "hotel_id": 102,
+      "room_type": "标准大床",
+      "channel": "OTA",
+      "meal": "无早",
+      "cancel_policy": "免费取消",
+      "tax_included": true,
+      "occupancy": 2
+    },
+    {
+      "product_id": "P103-STD",
+      "hotel_id": 103,
+      "room_type": "标准大床",
+      "channel": "OTA",
+      "meal": "无早",
+      "cancel_policy": "免费取消",
+      "tax_included": true,
+      "occupancy": 2
+    },
+    {
+      "product_id": "P104-STD",
+      "hotel_id": 104,
+      "room_type": "标准大床",
+      "channel": "OTA",
+      "meal": "无早",
+      "cancel_policy": "免费取消",
+      "tax_included": true,
+      "occupancy": 2
+    },
+    {
+      "product_id": "P105-STE",
+      "hotel_id": 105,
+      "room_type": "套房",
+      "channel": "OTA",
+      "meal": "无早",
+      "cancel_policy": "免费取消",
+      "tax_included": true,
+      "occupancy": 2
+    }
+  ]
+}

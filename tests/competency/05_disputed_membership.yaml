@@ -1,0 +1,9 @@
+question: 33 号店补齐市场后，线上在手合计和各分支是多少，如何说明争议？
+status: draft
+answer_source: tests/fixtures/synthetic/business_synthetic.json
+calls:
+  - tool: query_otb
+    args: {hotel_id: 33, stay_date: "2026-12-31", observation: {kind: latest}}
+    expect:
+      equals: {online_rooms: 91, branch_subtotals.0.code: DIR, branch_subtotals.0.subtotal: 36, branch_subtotals.0.disputed: true, branch_subtotals.1.code: ONL, branch_subtotals.1.subtotal: 55}
+      contains: {quality_flags: [mapping_not_reconciled, segment_membership_disputed], quality_notes: [当前合计含 DIR 分支 36 间]}

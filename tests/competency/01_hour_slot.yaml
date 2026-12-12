@@ -1,0 +1,9 @@
+question: 北京泛太平洋 12 月 12 日抵达，12 月 3 日 08 时档线上和全店各多少间？
+status: confirmed
+answer_source: 开发手册.html#reconciliation
+calls:
+  - tool: query_otb
+    args: {hotel_id: 35, stay_date: "2026-12-12", observation: {kind: capture_slot, capture_date: "2026-12-03", capture_hour: 8}}
+    expect:
+      equals: {online_rooms: 38, total_rooms: 90, total_evidence.source_id: 10782793}
+      contains: {quality_flags: [historical_visibility_unverified], "online_evidence.*.source_id": [10782797, 10782802]}

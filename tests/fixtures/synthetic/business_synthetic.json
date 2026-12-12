@@ -1,0 +1,872 @@
+{
+  "hotel_basic_config": [
+    {
+      "hotel_id": 9001,
+      "hotel_name": "上海泛太平洋酒店",
+      "city_name": "上海",
+      "is_active": true,
+      "total_rooms": 100
+    },
+    {
+      "hotel_id": 9002,
+      "hotel_name": "停用示例酒店",
+      "city_name": null,
+      "is_active": false,
+      "total_rooms": 100
+    },
+    {
+      "hotel_id": 9003,
+      "hotel_name": "两层门店树示例酒店",
+      "city_name": null,
+      "is_active": true,
+      "total_rooms": 100
+    },
+    {
+      "hotel_id": 9004,
+      "hotel_name": "团队门店树示例酒店",
+      "city_name": null,
+      "is_active": true,
+      "total_rooms": 100
+    }
+  ],
+  "hotel_segment_tree": [
+    {
+      "hotel_id": 9003,
+      "segment_code": "Transient",
+      "segment_name": "Transient",
+      "parent_code": null,
+      "level": 1,
+      "sort_order": 0,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084670",
+      "updated_at": "2026-08-07T14:38:51.084679",
+      "market_codes": null
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "Group",
+      "segment_name": "Group",
+      "parent_code": null,
+      "level": 1,
+      "sort_order": 1,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084717",
+      "updated_at": "2026-08-07T14:38:51.084718",
+      "market_codes": null
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "OTH",
+      "segment_name": "OTH",
+      "parent_code": null,
+      "level": 1,
+      "sort_order": 2,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084737",
+      "updated_at": "2026-08-07T14:38:51.084738",
+      "market_codes": null
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "HSE",
+      "segment_name": "房屋房",
+      "parent_code": "OTH",
+      "level": 2,
+      "sort_order": 0,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084739",
+      "updated_at": "2026-09-15T18:00:20.320191",
+      "market_codes": [
+        "HSE"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "Meeting",
+      "segment_name": "Meeting",
+      "parent_code": "Group",
+      "level": 2,
+      "sort_order": 0,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084718",
+      "updated_at": "2026-08-07T14:38:51.084719",
+      "market_codes": null
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "Subtotal_Public",
+      "segment_name": "Subtotal_Public",
+      "parent_code": "Transient",
+      "level": 2,
+      "sort_order": 0,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084680",
+      "updated_at": "2026-08-07T14:38:51.084681",
+      "market_codes": null
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "COM",
+      "segment_name": "免费房",
+      "parent_code": "OTH",
+      "level": 2,
+      "sort_order": 1,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084740",
+      "updated_at": "2026-09-15T18:00:22.837594",
+      "market_codes": [
+        "COM"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "Offline_FIT",
+      "segment_name": "Offline_FIT",
+      "parent_code": "Transient",
+      "level": 2,
+      "sort_order": 1,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084706",
+      "updated_at": "2026-08-07T14:38:51.084707",
+      "market_codes": null
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "TOUR",
+      "segment_name": "TOUR",
+      "parent_code": "Group",
+      "level": 2,
+      "sort_order": 1,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084728",
+      "updated_at": "2026-08-07T14:38:51.084728",
+      "market_codes": null
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "AIRLINE",
+      "segment_name": "AIRLINE",
+      "parent_code": "Group",
+      "level": 2,
+      "sort_order": 2,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084732",
+      "updated_at": "2026-08-07T14:38:51.084733",
+      "market_codes": null
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "ALO",
+      "segment_name": "连乘航空公司",
+      "parent_code": "AIRLINE",
+      "level": 3,
+      "sort_order": 0,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084733",
+      "updated_at": "2026-09-15T18:00:27.728237",
+      "market_codes": [
+        "ALO"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "COR",
+      "segment_name": "COR",
+      "parent_code": "Offline_FIT",
+      "level": 3,
+      "sort_order": 0,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084708",
+      "updated_at": "2026-08-07T14:38:51.084709",
+      "market_codes": null
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "DIR",
+      "segment_name": "DIR",
+      "parent_code": "Subtotal_Public",
+      "level": 3,
+      "sort_order": 0,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084682",
+      "updated_at": "2026-08-07T14:38:51.084683",
+      "market_codes": null
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "MTC",
+      "segment_name": "公司会议",
+      "parent_code": "Meeting",
+      "level": 3,
+      "sort_order": 0,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084720",
+      "updated_at": "2026-09-15T18:00:25.336698",
+      "market_codes": [
+        "MTC"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "TSR",
+      "segment_name": "系列团",
+      "parent_code": "TOUR",
+      "level": 3,
+      "sort_order": 0,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084729",
+      "updated_at": "2026-09-15T18:00:29.994158",
+      "market_codes": [
+        "TSR"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "ACW",
+      "segment_name": "机组",
+      "parent_code": "AIRLINE",
+      "level": 3,
+      "sort_order": 1,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084735",
+      "updated_at": "2026-09-15T18:00:36.679067",
+      "market_codes": [
+        "ACW"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "ADH",
+      "segment_name": "一般散拼",
+      "parent_code": "TOUR",
+      "level": 3,
+      "sort_order": 1,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084731",
+      "updated_at": "2026-09-15T18:00:38.956986",
+      "market_codes": [
+        "ADH"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "LSR",
+      "segment_name": "长住市场",
+      "parent_code": "Offline_FIT",
+      "level": 3,
+      "sort_order": 1,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084714",
+      "updated_at": "2026-09-15T18:00:34.447170",
+      "market_codes": [
+        "LSR"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "MET",
+      "segment_name": "展会/展览会议",
+      "parent_code": "Meeting",
+      "level": 3,
+      "sort_order": 1,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084721",
+      "updated_at": "2026-09-15T18:00:32.206964",
+      "market_codes": [
+        "MET"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "ONL",
+      "segment_name": "ONL",
+      "parent_code": "Subtotal_Public",
+      "level": 3,
+      "sort_order": 1,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084688",
+      "updated_at": "2026-08-07T14:38:51.084690",
+      "market_codes": null
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "MGM",
+      "segment_name": "政府会议",
+      "parent_code": "Meeting",
+      "level": 3,
+      "sort_order": 2,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084723",
+      "updated_at": "2026-09-15T18:00:43.418665",
+      "market_codes": [
+        "MGM"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "WHO",
+      "segment_name": "批发商",
+      "parent_code": "Offline_FIT",
+      "level": 3,
+      "sort_order": 2,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084715",
+      "updated_at": "2026-09-15T18:00:41.197922",
+      "market_codes": [
+        "WHO"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "MCA",
+      "segment_name": "协会会议",
+      "parent_code": "Meeting",
+      "level": 3,
+      "sort_order": 3,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084724",
+      "updated_at": "2026-09-15T18:00:45.648169",
+      "market_codes": [
+        "MCA"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "MTI",
+      "segment_name": "其他会议",
+      "parent_code": "Meeting",
+      "level": 3,
+      "sort_order": 4,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084726",
+      "updated_at": "2026-09-15T18:00:47.899609",
+      "market_codes": [
+        "MTI"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "LRA",
+      "segment_name": "有保留客户",
+      "parent_code": "COR",
+      "level": 4,
+      "sort_order": 0,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084709",
+      "updated_at": "2026-09-15T18:00:54.598118",
+      "market_codes": [
+        "LRA"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "RAC",
+      "segment_name": "前台WALKIN",
+      "parent_code": "DIR",
+      "level": 4,
+      "sort_order": 0,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084683",
+      "updated_at": "2026-09-15T18:00:52.378068",
+      "market_codes": [
+        "RAC"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "TPA",
+      "segment_name": "微信",
+      "parent_code": "ONL",
+      "level": 4,
+      "sort_order": 0,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084690",
+      "updated_at": "2026-09-15T18:00:50.160331",
+      "market_codes": [
+        "TPA"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "NLA",
+      "segment_name": "非保留客户",
+      "parent_code": "COR",
+      "level": 4,
+      "sort_order": 1,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084711",
+      "updated_at": "2026-09-15T18:00:59.458708",
+      "market_codes": [
+        "NLA"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "RES",
+      "segment_name": "预订部预订",
+      "parent_code": "DIR",
+      "level": 4,
+      "sort_order": 1,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084685",
+      "updated_at": "2026-09-15T18:01:01.657932",
+      "market_codes": [
+        "RES"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "WEB",
+      "segment_name": "官网",
+      "parent_code": "ONL",
+      "level": 4,
+      "sort_order": 1,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084692",
+      "updated_at": "2026-09-15T18:00:57.230092",
+      "market_codes": [
+        "WEB"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "COO",
+      "segment_name": "跨行业合作",
+      "parent_code": "ONL",
+      "level": 4,
+      "sort_order": 2,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084694",
+      "updated_at": "2026-09-15T18:01:06.088804",
+      "market_codes": [
+        "COO"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "CTI",
+      "segment_name": "酒店内部员工",
+      "parent_code": "DIR",
+      "level": 4,
+      "sort_order": 2,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084687",
+      "updated_at": "2026-09-15T18:01:08.340197",
+      "market_codes": [
+        "CTI"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "GOV",
+      "segment_name": "政府协议",
+      "parent_code": "COR",
+      "level": 4,
+      "sort_order": 2,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084712",
+      "updated_at": "2026-09-15T18:01:03.858830",
+      "market_codes": [
+        "GOV"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "CTG",
+      "segment_name": "酒店客户/会员",
+      "parent_code": "ONL",
+      "level": 4,
+      "sort_order": 3,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084695",
+      "updated_at": "2026-09-15T18:01:10.599815",
+      "market_codes": [
+        "CTG"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "PRO",
+      "segment_name": "活动定向推荐",
+      "parent_code": "ONL",
+      "level": 4,
+      "sort_order": 4,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084697",
+      "updated_at": "2026-09-15T18:01:12.795393",
+      "market_codes": [
+        "PRO"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "SEL",
+      "segment_name": "运营私域推广",
+      "parent_code": "ONL",
+      "level": 4,
+      "sort_order": 5,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084698",
+      "updated_at": "2026-09-15T18:01:14.981233",
+      "market_codes": [
+        "SEL"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "SOC",
+      "segment_name": "社交媒体推广",
+      "parent_code": "ONL",
+      "level": 4,
+      "sort_order": 6,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084700",
+      "updated_at": "2026-09-15T18:01:17.186510",
+      "market_codes": [
+        "SOC"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "OTA",
+      "segment_name": "在线旅行社",
+      "parent_code": "ONL",
+      "level": 4,
+      "sort_order": 7,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084702",
+      "updated_at": "2026-09-15T18:01:19.388863",
+      "market_codes": [
+        "OTA"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "OTP",
+      "segment_name": "在线旅游平台",
+      "parent_code": "ONL",
+      "level": 4,
+      "sort_order": 8,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084703",
+      "updated_at": "2026-09-15T18:01:21.620835",
+      "market_codes": [
+        "OTP"
+      ]
+    },
+    {
+      "hotel_id": 9003,
+      "segment_code": "WEM",
+      "segment_name": "自媒体平台",
+      "parent_code": "ONL",
+      "level": 4,
+      "sort_order": 9,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084705",
+      "updated_at": "2026-09-15T18:01:23.850586",
+      "market_codes": [
+        "WEM"
+      ]
+    },
+    {
+      "hotel_id": 9004,
+      "segment_code": "Group",
+      "segment_name": "Group",
+      "parent_code": null,
+      "level": 1,
+      "sort_order": 1,
+      "is_active": true,
+      "created_at": "2026-08-07T14:38:51.084717",
+      "updated_at": "2026-08-07T14:38:51.084718",
+      "market_codes": null
+    }
+  ],
+  "otb_hourly_snapshots": [
+    {
+      "id": 9000000001,
+      "hotel_id": 33,
+      "target_date": "2026-12-31",
+      "capture_date": "2026-12-10",
+      "capture_hour": 8,
+      "sub_market": "COO",
+      "otb_rooms": 1,
+      "created_at": "2026-12-10T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000000002,
+      "hotel_id": 33,
+      "target_date": "2026-12-31",
+      "capture_date": "2026-12-10",
+      "capture_hour": 8,
+      "sub_market": "CTG",
+      "otb_rooms": 2,
+      "created_at": "2026-12-10T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000000003,
+      "hotel_id": 33,
+      "target_date": "2026-12-31",
+      "capture_date": "2026-12-10",
+      "capture_hour": 8,
+      "sub_market": "OTA",
+      "otb_rooms": 3,
+      "created_at": "2026-12-10T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000000004,
+      "hotel_id": 33,
+      "target_date": "2026-12-31",
+      "capture_date": "2026-12-10",
+      "capture_hour": 8,
+      "sub_market": "OTP",
+      "otb_rooms": 4,
+      "created_at": "2026-12-10T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000000005,
+      "hotel_id": 33,
+      "target_date": "2026-12-31",
+      "capture_date": "2026-12-10",
+      "capture_hour": 8,
+      "sub_market": "PRO",
+      "otb_rooms": 5,
+      "created_at": "2026-12-10T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000000006,
+      "hotel_id": 33,
+      "target_date": "2026-12-31",
+      "capture_date": "2026-12-10",
+      "capture_hour": 8,
+      "sub_market": "SEL",
+      "otb_rooms": 6,
+      "created_at": "2026-12-10T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000000007,
+      "hotel_id": 33,
+      "target_date": "2026-12-31",
+      "capture_date": "2026-12-10",
+      "capture_hour": 8,
+      "sub_market": "SOC",
+      "otb_rooms": 7,
+      "created_at": "2026-12-10T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000000008,
+      "hotel_id": 33,
+      "target_date": "2026-12-31",
+      "capture_date": "2026-12-10",
+      "capture_hour": 8,
+      "sub_market": "TPA",
+      "otb_rooms": 8,
+      "created_at": "2026-12-10T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000000009,
+      "hotel_id": 33,
+      "target_date": "2026-12-31",
+      "capture_date": "2026-12-10",
+      "capture_hour": 8,
+      "sub_market": "WEB",
+      "otb_rooms": 9,
+      "created_at": "2026-12-10T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000000010,
+      "hotel_id": 33,
+      "target_date": "2026-12-31",
+      "capture_date": "2026-12-10",
+      "capture_hour": 8,
+      "sub_market": "WEM",
+      "otb_rooms": 10,
+      "created_at": "2026-12-10T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000000011,
+      "hotel_id": 33,
+      "target_date": "2026-12-31",
+      "capture_date": "2026-12-10",
+      "capture_hour": 8,
+      "sub_market": "CTI",
+      "otb_rooms": 11,
+      "created_at": "2026-12-10T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000000012,
+      "hotel_id": 33,
+      "target_date": "2026-12-31",
+      "capture_date": "2026-12-10",
+      "capture_hour": 8,
+      "sub_market": "RAC",
+      "otb_rooms": 12,
+      "created_at": "2026-12-10T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000000013,
+      "hotel_id": 33,
+      "target_date": "2026-12-31",
+      "capture_date": "2026-12-10",
+      "capture_hour": 8,
+      "sub_market": "RES",
+      "otb_rooms": 13,
+      "created_at": "2026-12-10T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000001001,
+      "hotel_id": 9003,
+      "target_date": "2026-12-12",
+      "capture_date": "2026-12-03",
+      "capture_hour": 8,
+      "sub_market": "COO",
+      "otb_rooms": 1,
+      "created_at": "2026-12-03T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000001002,
+      "hotel_id": 9003,
+      "target_date": "2026-12-12",
+      "capture_date": "2026-12-03",
+      "capture_hour": 8,
+      "sub_market": "CTG",
+      "otb_rooms": 2,
+      "created_at": "2026-12-03T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000001003,
+      "hotel_id": 9003,
+      "target_date": "2026-12-12",
+      "capture_date": "2026-12-03",
+      "capture_hour": 8,
+      "sub_market": "OTA",
+      "otb_rooms": 3,
+      "created_at": "2026-12-03T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000001004,
+      "hotel_id": 9003,
+      "target_date": "2026-12-12",
+      "capture_date": "2026-12-03",
+      "capture_hour": 8,
+      "sub_market": "OTP",
+      "otb_rooms": 4,
+      "created_at": "2026-12-03T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000001005,
+      "hotel_id": 9003,
+      "target_date": "2026-12-12",
+      "capture_date": "2026-12-03",
+      "capture_hour": 8,
+      "sub_market": "PRO",
+      "otb_rooms": 5,
+      "created_at": "2026-12-03T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000001006,
+      "hotel_id": 9003,
+      "target_date": "2026-12-12",
+      "capture_date": "2026-12-03",
+      "capture_hour": 8,
+      "sub_market": "SEL",
+      "otb_rooms": 6,
+      "created_at": "2026-12-03T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000001007,
+      "hotel_id": 9003,
+      "target_date": "2026-12-12",
+      "capture_date": "2026-12-03",
+      "capture_hour": 8,
+      "sub_market": "SOC",
+      "otb_rooms": 7,
+      "created_at": "2026-12-03T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000001008,
+      "hotel_id": 9003,
+      "target_date": "2026-12-12",
+      "capture_date": "2026-12-03",
+      "capture_hour": 8,
+      "sub_market": "TPA",
+      "otb_rooms": 8,
+      "created_at": "2026-12-03T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000001009,
+      "hotel_id": 9003,
+      "target_date": "2026-12-12",
+      "capture_date": "2026-12-03",
+      "capture_hour": 8,
+      "sub_market": "WEB",
+      "otb_rooms": 9,
+      "created_at": "2026-12-03T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000001010,
+      "hotel_id": 9003,
+      "target_date": "2026-12-12",
+      "capture_date": "2026-12-03",
+      "capture_hour": 8,
+      "sub_market": "WEM",
+      "otb_rooms": 10,
+      "created_at": "2026-12-03T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000001011,
+      "hotel_id": 9003,
+      "target_date": "2026-12-12",
+      "capture_date": "2026-12-03",
+      "capture_hour": 8,
+      "sub_market": "CTI",
+      "otb_rooms": 11,
+      "created_at": "2026-12-03T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000001012,
+      "hotel_id": 9003,
+      "target_date": "2026-12-12",
+      "capture_date": "2026-12-03",
+      "capture_hour": 8,
+      "sub_market": "RAC",
+      "otb_rooms": 12,
+      "created_at": "2026-12-03T08:10:00",
+      "updated_at": null
+    },
+    {
+      "id": 9000001013,
+      "hotel_id": 9003,
+      "target_date": "2026-12-12",
+      "capture_date": "2026-12-03",
+      "capture_hour": 8,
+      "sub_market": "RES",
+      "otb_rooms": 13,
+      "created_at": "2026-12-03T08:10:00",
+      "updated_at": null
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+[project]
+name = "revmoment-semantic-mcp"
+version = "0.3.0"
+description = "RevMoment 酒店收益本体语义 MCP（只读）"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp>=2.3,<3",
+    "revmoment-ontology==0.3.0",
+    "pydantic>=2.7",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.3,<4",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pyyaml>=6.0"]
+
+[tool.uv.workspace]
+members = ["packages/revmoment-ontology"]
+
+[tool.uv.sources]
+revmoment-ontology = { workspace = true }
+
+[project.scripts]
+semantic-mcp = "semantic_mcp.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/semantic_mcp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "packages/revmoment-ontology/tests"]
+markers = ["pg: 需要真实 PostgreSQL 只读配置"]

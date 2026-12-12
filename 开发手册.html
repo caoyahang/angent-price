@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>开发手册 · RevMoment 本体语义 MCP</title>
+<style>
+  :root {
+    --paper: #f4f2e9;
+    --white: #fffef9;
+    --ink: #172e2d;
+    --muted: #475e58;
+    --accent: #a5472e;
+    --rule: #c9cfc0;
+    --pale: #e6ece1;
+    --code: #213733;
+    --serif: "Iowan Old Style", "Songti SC", "Noto Serif CJK SC", Georgia, serif;
+    --body: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: 1.25rem; }
+  body { margin: 0; color: var(--ink); background: var(--paper); font: 16px/1.75 var(--body); }
+  a { color: #08614e; text-decoration-thickness: 1px; text-underline-offset: .25em; }
+  a:hover { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  .skip { position: absolute; top: .5rem; left: .5rem; z-index: 3; transform: translateY(-160%); background: var(--white); padding: .5rem .8rem; }
+  .skip:focus { transform: translateY(0); }
+  .hero { background: #193630; color: #fffdf2; border-bottom: 5px solid #b95b3d; }
+  .hero-inner, .layout { width: min(74rem, calc(100% - 4rem)); margin-inline: auto; }
+  .hero-inner { padding: clamp(2rem, 6vw, 5.5rem) 0 clamp(2rem, 5vw, 4rem); }
+  .product { color: #b9d9bd; font-weight: 650; letter-spacing: .06em; margin: 0 0 .8rem; }
+  h1, h2 { font-family: var(--serif); font-weight: 750; line-height: 1.16; }
+  h1 { margin: 0; font-size: clamp(3rem, 8vw, 6rem); letter-spacing: -.045em; }
+  .hero-action { display: inline-block; margin-top: 1.25rem; padding: .55rem .85rem; background: #e3ecdd; color: #193630; font-weight: 650; border-radius: .25rem; }
+  .hero-action:hover { color: #6d2f22; }
+  .lede { max-width: 42rem; color: #e5eee1; margin: 1rem 0 0; font-size: clamp(1rem, 2vw, 1.15rem); }
+  .layout { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: clamp(2rem, 5vw, 5rem); align-items: start; padding: 2.75rem 0 5rem; }
+  nav { position: sticky; top: 1.25rem; padding: .3rem 0 0; }
+  nav a { display: block; width: fit-content; padding: .3rem 0; color: var(--muted); text-decoration: none; font-size: .91rem; }
+  nav a:hover { text-decoration: underline; }
+  main { min-width: 0; }
+  section { padding: 2.8rem 0; border-top: 1px solid var(--rule); }
+  section:first-child { border-top: 0; padding-top: 0; }
+  h2 { font-size: clamp(1.75rem, 4vw, 2.65rem); margin: 0 0 1.25rem; }
+  h3 { margin: 1.8rem 0 .55rem; font-size: 1.08rem; line-height: 1.45; }
+  p { margin: .65rem 0 1rem; }
+  li + li { margin-top: .35rem; }
+  code { font-family: var(--mono); font-size: .9em; overflow-wrap: anywhere; }
+  pre { background: var(--code); color: #f9f9ed; border-left: .25rem solid #91aa98; padding: 1rem 1.2rem; margin: .8rem 0 1.15rem; overflow: auto; line-height: 1.6; }
+  pre code { overflow-wrap: normal; }
+  figure { margin: 1.5rem 0; }
+  figcaption { color: var(--muted); font-size: .9rem; margin-top: .75rem; }
+  .pipeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; gap: 1rem; margin: 0; padding: 0; }
+  .pipeline li { position: relative; background: var(--white); border: 1px solid var(--rule); border-top: 3px solid #4d7667; padding: .9rem .8rem; margin: 0; }
+  .pipeline li + li::before { content: "→"; position: absolute; left: -.95rem; top: 42%; color: var(--accent); font-weight: 700; }
+  .pipeline strong { display: block; margin: 0 0 .35rem; line-height: 1.4; }
+  .pipeline span { display: block; color: var(--muted); font-size: .85rem; line-height: 1.55; overflow-wrap: anywhere; }
+  .source-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 1.5rem 0; background: var(--rule); border: 1px solid var(--rule); }
+  .source-modes div { padding: 1rem 1.2rem; background: var(--pale); }
+  .source-modes h3 { margin: 0 0 .4rem; }
+  .source-modes p { margin: 0; }
+  .callout { background: var(--pale); border-left: .25rem solid var(--accent); padding: .8rem 1rem; margin: 1.2rem 0; }
+  .table-wrap { overflow-x: auto; margin: 1.1rem 0; }
+  table { width: 100%; border-collapse: collapse; text-align: left; font-size: .92rem; }
+  caption { text-align: left; padding: 0 0 .45rem; font-weight: 650; }
+  th, td { border-bottom: 1px solid var(--rule); vertical-align: top; padding: .75rem .65rem; }
+  thead { background: var(--pale); }
+  tbody tr:nth-child(even) { background: #eeeee4; }
+  details { padding: .65rem .8rem; margin: .7rem 0; border: 1px solid var(--rule); background: var(--white); }
+  summary { cursor: pointer; font-weight: 650; }
+  details p { margin-bottom: .3rem; }
+  .steps { margin: 1.15rem 0; padding-inline-start: 1.45rem; }
+  .steps li { padding: .25rem 0 .45rem .25rem; }
+  .steps li::marker { color: var(--accent); font-weight: 700; }
+  @media (max-width: 860px) {
+    .hero-inner, .layout { width: calc(100% - 2.5rem); }
+    .layout { display: block; padding-top: 1.1rem; }
+    nav { display: flex; flex-wrap: wrap; gap: .25rem 1.05rem; position: static; border-bottom: 1px solid var(--rule); padding-bottom: .9rem; margin-bottom: 1.8rem; }
+  }
+  @media (max-width: 580px) {
+    .hero-inner, .layout { width: calc(100% - 1.5rem); }
+    .pipeline, .source-modes { grid-template-columns: 1fr; }
+    .pipeline li + li::before { content: "↓"; inset: -1.15rem auto auto 1rem; }
+    th, td { padding: .55rem .45rem; }
+    pre { padding: .75rem; }
+  }
+  @media print {
+    body { background: white; font-size: 11pt; }
+    .hero { border: 0; background: white; color: var(--ink); }
+    .hero-inner, .layout { width: 100%; }
+    .hero-inner, .layout, section { padding: .75rem 0; }
+    .lede, .product { color: var(--ink); }
+    .layout { display: block; }
+    nav, .skip { display: none; }
+    pre { background: white; color: var(--ink); border: 1px solid var(--rule); white-space: pre-wrap; }
+    figure, tr { break-inside: avoid; }
+    h2, h3 { break-after: avoid; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="hero">
+  <div class="hero-inner">
+    <p class="product">RevMoment / 本体 0.7.0 · MCP 0.3.0</p>
+    <h1>开发手册</h1>
+    <p class="lede">启动 RevMoment 只读 MCP，核对生产证据、冻结样本及工作簿案例，交给收益经理在 WorkBuddy 逐题验收。</p>
+    <a class="hero-action" href="../../docs/WorkBuddy经理试问.md">打开 40 道经理验收用例</a>
+  </div>
+</header>
+<div class="layout">
+  <nav aria-label="手册目录">
+    <a href="#acceptance">业务验收入口</a>
+    <a href="#start">启动与连接</a>
+    <a href="#tools">工具与取数口径</a>
+    <a href="#catalog">目录与单指标复验</a>
+    <a href="#reconciliation">对账基线</a>
+    <a href="#practice-total">净进单查询</a>
+    <a href="#tutorial">本体直查示例</a>
+    <a href="#develop">后续开发入口</a>
+    <a href="#architecture">架构</a>
+    <a href="#freeze">样本导出</a>
+    <a href="#open-questions">待确认事项</a>
+  </nav>
+  <main id="main">
+    <section id="acceptance">
+      <h2>业务验收入口</h2>
+      <p>2026-12-12 · <a href="../../docs/本体语义MCP首版验收.md">首版验收报告</a> · <a href="../../docs/本体地图.html">本体地图</a> · <a href="https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=VxLSgO">腾讯文档「能力与验收」</a></p>
+      <p>151 项离线测试和 18 项 PostgreSQL 测试通过。实库连接公布 9 个只读工具。专家确认、经理试问与工程测试分别登记。</p>
+      <p>收益经理可以从生产只读样本开始。使用北京泛太平洋（35），固定 2026-12-12 抵达和 2026-12-10 13 时留存档。每个用例都给出试问原句、预期结果及核对依据。</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="经理验收用例分组">
+        <table>
+          <thead><tr><th scope="col">用例组</th><th scope="col">核对内容</th><th scope="col">同机连接端口</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">P01–P12</th><td>生产三市场在手、散客 Pace、两套预测、房态账面、挂牌限价、净进单和只读边界</td><td>8767</td></tr>
+            <tr><th scope="row">S01–S16</th><td>冻结在手和净进单、合成竞对报价、外币反例及房费收入保本</td><td>8765，S15 用 8766</td></tr>
+            <tr><th scope="row">C01–C12</th><td>11 个工作簿案例复算，包括 21 个结构化结果，另验未登记输入</td><td>8765</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>技术同事先确认连接和工具清单。经理逐题试问，按通过、不通过或阻塞登记。数字结果与解释分别核对，尤其注意留存档与历史可见性、挂牌与生效、账面余量与实际可售。</p>
+      <p><a href="../../docs/WorkBuddy经理试问.md">经理试问题目及判定表</a> · <a href="../../docs/生产定价证据验收.md">生产逐字段对账与先前试问记录</a></p>
+    </section>
+
+    <section id="start">
+      <h2>启动与连接</h2>
+      <h3>先跑样本服务</h3>
+      <p>以下命令在项目的 <code>services/semantic-mcp/</code> 目录运行。需要 Python 3.12+ 和 uv。先安装依赖，再直接核对 08 时档。</p>
+      <pre><code>uv sync --locked
+uv run semantic-mcp --sample --check 2026-12-12 --hotel 35 --slot 2026-12-03T08</code></pre>
+      <p>自检应返回 <code>online_rooms=38</code> 和 <code>total_rooms=90</code>。然后启动服务，保持终端打开。</p>
+      <pre><code>uv run semantic-mcp --sample
+SEMANTIC_PORT=8766 uv run semantic-mcp --sample --quote-counterexample</code></pre>
+      <p>第一条使用 8765，第二条在另一个终端启动 8766 的外币反例，只将合成报价 q6 改为 150 USD。两个会话分别选择对应连接。</p>
+      <h3>本机连接 PostgreSQL</h3>
+      <p>确认本机可以连接数据库地址，并准备已有的只读账号。已有 <code>.screct/</code> 时沿用其只读配置。首次接入时，在当前服务目录创建 <code>.screct/db-info.txt</code>，按下列格式填入实际参数，再将密码单独放入 <code>.screct/db-pwd.txt</code>。这个目录由 <a href=".gitignore">.gitignore</a> 排除。</p>
+      <pre><code>Host: &lt;数据库地址&gt;
+Port: &lt;端口&gt;
+Database: &lt;数据库名&gt;
+User: &lt;只读账号&gt;</code></pre>
+      <pre><code>uv run semantic-mcp --local-config .screct --check 2026-12-12 --hotel 35 --slot 2026-12-03T08
+SEMANTIC_PORT=8767 uv run semantic-mcp --local-config .screct</code></pre>
+      <p>连接启用加密、只读事务和语句超时。此处为生产验收单独指定 8767，可与 8765 和 8766 并行。使用 <code>--local-config</code> 时，成功调用写入配置目录的 <code>semantic-mcp-calls.sqlite3</code>，响应中的 <code>call_id</code> 可用于追溯。</p>
+      <h3 id="workbuddy">WorkBuddy 配置</h3>
+      <p>在同机 WorkBuddy 的自定义连接器中选择 Streamable HTTP，填入对应的 <code>http://127.0.0.1:端口/mcp</code>。下面是 8765 样本连接的配置示例。每次试问只启用对应的 RevMoment 连接。</p>
+      <pre><code>{
+  "mcpServers": {
+    "revmoment-semantic": {
+      "type": "streamableHttp",
+      "url": "http://127.0.0.1:8765/mcp"
+    }
+  }
+}</code></pre>
+    </section>
+
+    <section id="tools">
+      <h2>当前工具与取数口径</h2>
+      <p>连接后先通过 MCP 的 <code>tools/list</code> 核对该实例的工具名称和参数。源码按后端和运行模式公布以下只读能力。</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="只读工具在各环境的可用范围">
+        <table>
+          <thead><tr><th scope="col">工具</th><th scope="col">公布范围</th><th scope="col">验收内容</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>list_ontology</code></th><td>样本、PostgreSQL</td><td>浏览实体、关系、概念、指标、影响和源表，按当前后端给出查询入口。</td></tr>
+            <tr><th scope="row"><code>get_metric</code></th><td>PostgreSQL</td><td>按 ID 读取 9 项留存档指标之一，返回单位、来源、质量标志及缺项原因。</td></tr>
+            <tr><th scope="row"><code>query_stay_evidence</code></th><td>PostgreSQL，按请求酒店读取</td><td>三市场在手、Pace、两套预测、房型账面、挂牌、限价、竞对、指令、库存与预算。各段返回独立来源、时间和缺项。</td></tr>
+            <tr><th scope="row"><code>query_otb</code> / <code>query_net_pickup</code></th><td>样本、PostgreSQL</td><td>同档线上与全店在手；同市场或全店的两档净差。</td></tr>
+            <tr><th scope="row"><code>query_comparable_quotes</code></th><td>已配置报价表的 SQLite 样本</td><td>合成 CNY 锚价、首次可见时间及原币、不可订和条款排除。</td></tr>
+            <tr><th scope="row"><code>calculate_case_metric</code></th><td>样本</td><td>根据 BC 编号复算页面留存输入。</td></tr>
+            <tr><th scope="row"><code>describe</code> / <code>get_entity</code></th><td>样本、PostgreSQL</td><td>定义、酒店与旧建议回读。</td></tr>
+            <tr><th scope="row"><code>configured_room_count</code> / <code>breakeven_volume_lift</code></th><td>样本、PostgreSQL</td><td>当前配置房量和同币种房费收入保本增幅。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>生产定价证据</h3>
+      <p>用以下参数向 <code>query_stay_evidence</code> 发起查询。预测返回同观测日留存版本，房态为同日房型批次，挂牌是指定小时结束前的抓取价，限价返回当前配置。字段差异与源行见<a href="../../docs/生产定价证据验收.md">生产逐字段对账</a>。</p>
+      <pre><code>{
+  "hotel_id": 35, "stay_date": "2026-12-12",
+  "observation": {"kind": "capture_slot", "capture_date": "2026-12-10", "capture_hour": 13}
+}</code></pre>
+      <h3>在手和样本报价</h3>
+      <p><code>query_otb</code> 按酒店和抵达日查询线上及全店在手，并分别返回来源行。<code>observation</code> 明确指定读最新档、指定观测档或历史决策时点。</p>
+      <pre><code>{
+  "hotel_id": 35, "stay_date": "2026-12-12",
+  "observation": {"kind": "capture_slot", "capture_date": "2026-12-03", "capture_hour": 8}
+}</code></pre>
+      <p>最新档使用 <code>{"kind":"latest"}</code>，历史可见性使用 <code>{"kind":"as_of","as_of":"2026-12-03T12:00:00+08:00"}</code>。线上市场取当前门店树线上散客节点启用末级的市场代码。缺市场行时保留缺项；全店对照来自同档的 <code>_HOTEL_TOTAL_</code> 行。</p>
+      <p><code>query_comparable_quotes</code> 需要酒店、抵达日、本店房价产品和带时区的截止时点。在报价样本中可查询高阶最低或低阶最高。目标币种为 CNY，纳入报价与排除的报价分别带原币金额。</p>
+      <pre><code>{
+  "hotel_id": 35, "stay_date": "2026-12-12", "product_id": "P35-STD",
+  "as_of": "2026-12-05T11:30:00+08:00", "tier": "high"
+}</code></pre>
+      <p>旧建议查询的 <code>before</code> 按源表时区解释。<code>capture_date</code> 的生成时间和首次可见时间关系待核；旧建议价的渠道、产品和实际生效状态应分别核实。</p>
+    </section>
+
+    <section id="catalog">
+      <h2>从目录复验散客 Pace</h2>
+      <p>同一次复验传相同的 <code>decision_id</code>。在本地配置模式下，按每次返回的 <code>call_id</code> 核对日志。</p>
+      <ol class="steps">
+        <li>调用 <code>list_ontology</code>，传 <code>{"kind":"metric"}</code>。28 个指标中，只有 <code>routes</code> 列出 <code>get_metric</code> 的条目可用下方入口。空列表表示当前后端没有直接计算入口。</li>
+        <li>调用 <code>describe</code>，传 <code>{"concept":"transient_otb_pace"}</code>。检查 <code>inputs</code>、递归依赖 <code>dependencies</code> 和 <code>source_tables</code>。分子包含线上和线下散客，排除团队。线上相似日指标 <code>pickup_pace</code> 另算。</li>
+        <li>调用 <code>get_metric</code>，核对以下参数和证据。</li>
+      </ol>
+      <pre><code>{
+  "metric_id":"transient_otb_pace", "hotel_id":35, "stay_date":"2026-12-12",
+  "observation":{"kind":"capture_slot","capture_date":"2026-12-10","capture_hour":13},
+  "decision_id":"example-pace-001"
+}</code></pre>
+      <p>预期（55＋57）÷145.125 ≈ 77.17%。从观测日前 364 天内取同星期、同提前天数的最近 16 个完整抵达日。市场重叠、样本不足或分母非正时比值留空。<code>usage=reconciliation_only</code> 表示仅供对账，<code>available_at</code> 为空时不能证明该档已经可见。</p>
+      <div class="table-wrap"><table><thead><tr><th>指标 ID</th><th>本次对账值</th></tr></thead><tbody>
+      <tr><td>online_otb / offline_otb / group_otb / hotel_otb</td><td>55 / 57 / 11 / 123 间</td></tr>
+      <tr><td>historical_transient_mean / transient_otb_pace</td><td>145.125 间 / 77.17%</td></tr>
+      <tr><td>model_forecast_rooms / empirical_forecast_rooms</td><td>142 / 142.5 间。模型更新晚于该档，实证显示 143。</td></tr>
+      <tr><td>room_balance</td><td>账面 99 间。实际可售待核。</td></tr>
+      </tbody></table></div>
+      <h3>核对配置与新增证据</h3>
+      <p>读取 <code>sources.yaml</code> 中的 <code>defaults.market_roots</code>。门店有差异时，在顶层 <code>hotel_market_roots</code> 下按酒店 ID 登记 online、offline、group 三个节点。末级代码取当前门店树。38 号店已核对单项与综合在手一致，仍保留未对账标志。</p>
+      <p>综合查询返回 <code>competitor_quotes</code> 里的抓取及当前分层，缺条款、原币、可订与首见时锚价留空。<code>execution</code> 保留指令，<code>inventory</code> 保留全店和房型可用数，<code>sales_target</code> 保留预算。该样本未取得生效价、实际可售和线上目标。请查各段 <code>quality_flags</code> 和 <code>missing_reason</code>。</p>
+      <h3>构建与回归</h3>
+      <pre><code>SEMANTIC_TEST_LOCAL_CONFIG=.screct uv run pytest -q
+uv build --wheel --all-packages</code></pre>
+      <p>安装 dist 中两个 0.3.0 wheel。样本模式从含 tests/fixtures 的源码目录启动。更新指标时同步 <a href="packages/revmoment-ontology/src/revmoment_ontology/catalog.py">catalog.py</a> 的 routes 与 PROJECTIONS，核对单位和依赖环。将最新能力与验收 CSV 保存到项目 docs 目录，再从服务目录执行 <code>uv run python scripts/sync_ontology_map.py</code> 刷新地图。</p>
+    </section>
+
+    <section id="reconciliation">
+      <h2>对账基线</h2>
+      <p>以下结果来自 2026-12-10 PostgreSQL 对账。35 号店的固定历史档同时保存在本仓库的冻结样本中。</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="本机 PostgreSQL 对账结果">
+        <table>
+          <caption>源行与房数</caption>
+          <thead><tr><th scope="col">酒店 / 抵达日</th><th scope="col">观测档</th><th scope="col">线上 / 全店</th><th scope="col">线上源行 ID</th><th scope="col">全店源行 ID</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">35 / 12-12</th><td>12-03 08 时</td><td>38 / 90</td><td>10782797、10782802</td><td>10782793</td></tr>
+            <tr><th scope="row">35 / 12-12</th><td>12-05 20 时</td><td>38 / 99</td><td>11158593、11158598</td><td>11158589</td></tr>
+            <tr><th scope="row">35 / 12-12</th><td>12-05 21 时</td><td>38 / 97</td><td>11168785、11168790</td><td>11168781</td></tr>
+            <tr><th scope="row">38 / 12-17</th><td>12-10 15 时</td><td>11 / 97</td><td>11978953、11978957、11978960、11978961、11978962、11978966、11978969</td><td>11978942</td></tr>
+            <tr><th scope="row">39 / 12-17</th><td>12-09 13 时</td><td>缺项 / 1</td><td>无</td><td>11806521</td></tr>
+            <tr><th scope="row">33 / 12-17</th><td>12-10 09 时</td><td>缺项 / 175</td><td>11954820、11954456</td><td>11954365</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>08 时档的三行写入时间原值为 <code>2026-12-03T08:10:40.807851</code>，暂按 <code>Asia/Shanghai</code> 解释。整批首次可见时间和源表写入时区仍需确认。35 号店的当前配置房量为 220 间。</p>
+      <figure>
+        <ol class="pipeline" aria-label="旧建议与小时档对账步骤">
+          <li><strong>查酒店</strong><span>通过名称得到唯一酒店 ID 35</span></li>
+          <li><strong>查小时档</strong><span>指定 12-03 08 时档，区分线上 38 与全店 90</span></li>
+          <li><strong>定位旧建议</strong><span>按酒店及抵达日列出记录，再按源行 ID 145719 取单笔</span></li>
+          <li><strong>核对同口径</strong><span>比较线上市场明细和全店在手，保留旧标志和时间边界</span></li>
+        </ol>
+        <figcaption>同一订单量出现在两份记录中，可以支持数值对账。判断当时可见性仍需同期证据。</figcaption>
+      </figure>
+      <p>旧建议 <code>145719</code> 保存了全店在手 90、线上 OTA 30 与 DIS 8、预测 165。该笔记录的 <code>is_otb_incomplete=true</code>，<code>otb_effective_date=2026-12-02</code>。目前无法从这两个字段推断建议使用了前一天的在手。</p>
+      <p>仓库内证据文件包括 <a href="tests/fixtures/frozen/otb_hourly_35_20261212.json">35 号店历史小时档</a>、<a href="tests/fixtures/frozen/legacy_decisions_35_20261212.json">旧建议与解释</a>、<a href="tests/fixtures/frozen/otb_hourly_latest_20261217.json">冻结的最新档</a>和 <a href="tests/fixtures/frozen/hotel_basic_config.json">酒店配置样本</a>。</p>
+    </section>
+
+    <section id="practice-total">
+      <h2>两个小时档之间的净进单</h2>
+      <p>在线表格「业务口径」<code>A5:D5</code> 把净进单写成同一酒店、同一抵达日、同一客源的后一次在手减前一次在手，状态为<strong>待确认</strong>。「案例核对」<code>A6:D6</code> 给了案例 04。下面的时点和值已经从本仓库的 <a href="tests/fixtures/frozen/otb_hourly_35_20261212.json">冻结源行</a>复算。</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="净进单的样本数据和标准答案">
+        <table>
+          <thead><tr><th scope="col">范围</th><th scope="col">20 时档</th><th scope="col">21 时档</th><th scope="col">净进单</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">全店</th><td>99</td><td>97</td><td>−2 间</td></tr>
+            <tr><th scope="row">WHO 旅游批发商</th><td>8</td><td>6</td><td>−2 间</td></tr>
+            <tr><th scope="row">OTA</th><td>30</td><td>30</td><td>0 间</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>全店和 WHO 的两个 −2 描述同一次变化，分别回答全店和单市场的问题。判断是否取消要查订单明细。本练习对账当前库中保存的两档，历史截止时点的可见性仍待核验。</p>
+      <p>用 <code>query_net_pickup</code> 查询这两档。省略 <code>market</code> 查全店，也可传单个源市场代码，例如 WHO。任一端缺行、重复、空值或负房数时，净差为空并带原因。</p>
+      <pre><code>{
+  "hotel_id": 35, "stay_date": "2026-12-12",
+  "start_slot": {"kind": "capture_slot", "capture_date": "2026-12-05", "capture_hour": 20},
+  "end_slot": {"kind": "capture_slot", "capture_date": "2026-12-05", "capture_hour": 21},
+  "market": "WHO"
+}</code></pre>
+    </section>
+
+    <section id="tutorial">
+      <h2>从收益经理的两个问题入手</h2>
+      <p>以下示例在 <code>services/semantic-mcp/</code> 下运行，使用 Python 3.12+ 和 <code>uv sync --locked</code> 安装的环境。<code>load_sample_engine</code> 从源码仓库加载样本，实库调用方传入自己的只读 SQLAlchemy Engine。</p>
+      <h3>12 月 12 日抵达的，在指定小时档已经订了多少间？</h3>
+      <pre><code>from revmoment_ontology import load_ontology
+from revmoment_ontology.otb import CaptureSlotObservation, query_otb
+from semantic_mcp.samples import load_sample_engine
+
+ontology = load_ontology()
+engine = load_sample_engine()
+slot = CaptureSlotObservation(capture_date="2026-12-03", capture_hour=8)
+rooms = query_otb(ontology, engine, hotel_id=35, stay_date="2026-12-12", observation=slot)
+print(rooms.online_rooms, rooms.total_rooms, rooms.visibility)</code></pre>
+      <p>预期为线上 38 间、全店 90 间。<code>historical_visibility_unverified</code> 表示这些是该小时档保存的值。若经理问的是某个决策时点已经可见的在手，须改用 <code>AsOfObservation(as_of="2026-12-03T12:00:00+08:00")</code>。该样本缺少批次首次可见和修订历史，两项房量都应返回空，并说明原因。</p>
+      <h3>决策时点可使用哪些高阶竞对报价？</h3>
+      <pre><code>from revmoment_ontology.quotes import query_comparable_quotes
+
+quotes = query_comparable_quotes(
+    ontology, engine, hotel_id=35, stay_date="2026-12-12",
+    product_id="P35-STD", as_of="2026-12-05T11:30:00+08:00", tier="high",
+)
+print(quotes.anchor, quotes.included, quotes.excluded)
+engine.dispose()</code></pre>
+      <p>合成数据中，11:30 可用高阶锚价为 1,150 CNY，证据来自 q6。它在 10:50 抓取，11:20 才首次可见。若把 q6 改为 150 USD，q3 又是不可订的最新报价，则锚价为空，排除记录保留原金额、币种和原因。线上在手用冻结业务记录核对，报价反例在独立内存样本中运行。</p>
+      <pre><code>uv run pytest tests/test_pricing_evidence_acceptance.py -q</code></pre>
+    </section>
+
+    <section id="develop">
+      <h2>扩展一个只读业务查询</h2>
+      <ol class="steps">
+        <li><strong>确定业务问题和预期。</strong> 固定酒店、住宿日、适用的房价产品及观察时间。写出可用、缺项和容易误用的反例。先从页面、冻结源行或经确认的业务规则推导期望值。</li>
+        <li><strong>建模并实现。</strong> 在本体包定义输入和结果类型，明确数量单位、金额币种、证据粒度、观测与可见时间。在该问题的查询函数内执行口径，数据适配负责读源行和时间映射。已有实现可参考 <a href="packages/revmoment-ontology/src/revmoment_ontology/otb.py">在手查询</a>和<a href="packages/revmoment-ontology/src/revmoment_ontology/quotes.py">报价查询</a>。</li>
+        <li><strong>公布查询。</strong> 在 <a href="src/semantic_mcp/server.py">MCP 服务</a>登记同名只读工具，使用查询的参数和业务结果类型，处理协议错误与调用留痕。新增业务定义时更新<a href="packages/revmoment-ontology/src/revmoment_ontology/definitions/ontology.yaml">本体版本</a>。</li>
+        <li><strong>验证每个入口。</strong> 独立包和 MCP 客户端分别对照源行验证，再在样本服务中试问经理的原问题。接口测试见<a href="tests/test_pricing_evidence_acceptance.py">双入口验收</a>。</li>
+      </ol>
+    </section>
+
+    <section id="architecture">
+      <h2>架构与取数</h2>
+      <p>同仓 Python 包 <code>revmoment_ontology</code> 随包提供 YAML、SQL 和业务查询。程序可以直接加载定义、查询实体或计算指标。MCP 在同一进程调用这些入口，向 Agent 提供工具、返回结构和调用记录。Agent 用定价 Skill 比较候选方案，经理决定是否执行。</p>
+      <figure>
+        <ol class="pipeline" aria-label="实库与样本共用的工具调用流程">
+          <li><strong>Agent 提问</strong><span>先确定酒店、抵达日和取数时点</span></li>
+          <li><strong>MCP 接收查询</strong><span>发布当前连接可用的工具参数，转交本体包</span></li>
+          <li><strong>本体包执行</strong><span>校验业务参数，按本体口径查数并解释质量标志</span></li>
+          <li><strong>返回证据</strong><span>值、源行、缺项原因和质量说明</span></li>
+        </ol>
+        <figcaption>Agent 经 Streamable HTTP 查询。Python 调用方可以直接使用同一份本体和指标实现。</figcaption>
+      </figure>
+      <div class="source-modes">
+        <div><h3>实库模式</h3><p>业务数据来自 PostgreSQL 只读连接。用 <code>--local-config</code> 启动时，成功调用写入配置目录下的 SQLite 日志，可按 <code>call_id</code> 核对。</p></div>
+        <div><h3>样本模式</h3><p>将冻结的业务证据和合成场景装入内存 SQLite，复用工具入口。每个响应注明样本来源，适合离线开发和验证。</p></div>
+      </div>
+      <p>工具注册和调用留存入口见 <a href="src/semantic_mcp/server.py">server.py</a>。源表、字段、时区和核实状态见 <a href="packages/revmoment-ontology/src/revmoment_ontology/definitions/sources.yaml">sources.yaml</a>。</p>
+    </section>
+
+    <section id="freeze">
+      <h2>样本导出</h2>
+      <p>历史档固定用于对账，最新档随采集变化。用临时目录导出复核。导出文件包含 SQL、行数和导出时间，脚本在写入前校验关键历史档及配套旧建议。</p>
+      <pre><code>sample_dir="$(mktemp -d)"
+uv run python scripts/freeze_samples.py --local-config .screct --output "$sample_dir"</code></pre>
+      <p>脚本默认拒绝覆盖同名文件。<code>--force</code> 用于明确替换指定输出目录中的文件。保留 <a href="tests/fixtures/frozen/">tests/fixtures/frozen/</a> 中的对账证据。</p>
+    </section>
+
+    <section id="open-questions">
+      <h2>待确认事项</h2>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="待确认的数据口径">
+        <table>
+          <thead><tr><th scope="col">事项</th><th scope="col">当前行为与下一步</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">门店树与缺行</th><td>33 号店 DIR 含前台散客、预订部和员工，当前按树计入，有争议时返回具体分支。请亚航和门店经理确认归属及缺行是否等于零。39 号店待补末级市场代码。</td></tr>
+            <tr><th scope="row">历史可见性</th><td>请亚航确认小时档的批次发布、修订与保留规则以及写入时区，确认后再接历史时点查询。</td></tr>
+            <tr><th scope="row">旧建议与执行价</th><td>旧建议按记录读取。确认 <code>capture_date</code>、缺项标志、价格字段含义及实际执行价来源后，再定义定价输入和执行价指标。</td></tr>
+            <tr><th scope="row">竞对报价与更多客源</th><td>生产同条件竞对报价仍需确认原币、条款和可见时间。北京泛太平洋三市场在手已接入，使用当前启用门店树。跨店口径和历史映射待核。</td></tr>
+            <tr><th scope="row">生产证据的使用边界</th><td>预测和房型的历史版本、扣除停用锁房和渠道约束后的实际可售、挂牌币种与执行回执、限价历史动作仍需证据。</td></tr>
+            <tr><th scope="row">服务部署</th><td>本机留痕当前使用 SQLite。集中留痕和鉴权另行接入，拟用的 PostgreSQL DDL 可用 <code>uv run python -m semantic_mcp.schema</code> 查看。样本服务上线前需限制监听回环地址，样本含真实经营数据。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

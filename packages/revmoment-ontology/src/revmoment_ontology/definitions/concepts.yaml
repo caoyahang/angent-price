@@ -1,0 +1,18 @@
+# 概念：没有直接观测值、要从指标推断的业务状态。影响关系的起点或终点可以是概念。
+- id: demand_strength
+  name: 需求强弱
+  definition: 该抵达日的需求相对常态的强弱。没有直接观测值，由进单节奏、预测入住等推断。
+
+- id: price_pressure
+  name: 价格竞争压力
+  definition: 本店公开价相对竞对可比价的位置带来的压力。本店价格高于高阶竞对最低可比价时，压力大。
+
+- id: transient
+  name: 散客
+  definition: 线上散客与线下散客的并集，排除团队。市场冲突时停止合计。
+- id: effective_price
+  name: 实际执行价
+  definition: 由对应产品渠道的生效证据确认，挂牌、模型建议和下发指令均不能单独证明。
+- id: sellable_inventory
+  name: 实际可售
+  definition: 指定渠道、房型和日期在约束下可售的房量，不能用配置房量减已占房量替代。

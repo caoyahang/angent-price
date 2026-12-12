@@ -1,0 +1,244 @@
+[
+  {
+    "case_id": "BC-05",
+    "metric": "market_forecast_total",
+    "scope": "策略页｜三市场终值",
+    "inputs": {
+      "online_final": 69,
+      "offline_final": 76,
+      "group_final": 11
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A7",
+    "observed_context": "北京泛太平洋，12-05 查看 12-12；日历 OF 为 158 间，策略页分市场实证终值合计 156 间。 三组终值输入由同日案例11提供。",
+    "related_sources": [
+      "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A13"
+    ]
+  },
+  {
+    "case_id": "BC-10",
+    "metric": "legacy_task_coverage",
+    "scope": "策略页｜旧版对照",
+    "inputs": {
+      "mean_all_market_pickup": "58.8",
+      "remaining_hotel_rooms": 123
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A12",
+    "observed_context": "北京泛太平洋，12-12 抵达；策略页列参考进单均值 58.8 间、相对剩余 123 间，显示 48%。"
+  },
+  {
+    "case_id": "BC-11",
+    "metric": "forecast_remaining_rooms",
+    "scope": "全店｜三市场合计",
+    "inputs": {
+      "forecast_final": 156,
+      "otb_rooms": 97
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A13",
+    "observed_context": "12-05 查看 12-12：线上 38→69，线下 48→76，团队 11→11。"
+  },
+  {
+    "case_id": "BC-11",
+    "metric": "forecast_remaining_rooms",
+    "scope": "线上",
+    "inputs": {
+      "forecast_final": 69,
+      "otb_rooms": 38
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A13",
+    "observed_context": "12-05 查看 12-12：线上 38→69，线下 48→76，团队 11→11。"
+  },
+  {
+    "case_id": "BC-11",
+    "metric": "forecast_remaining_rooms",
+    "scope": "线下",
+    "inputs": {
+      "forecast_final": 76,
+      "otb_rooms": 48
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A13",
+    "observed_context": "12-05 查看 12-12：线上 38→69，线下 48→76，团队 11→11。"
+  },
+  {
+    "case_id": "BC-11",
+    "metric": "forecast_remaining_rooms",
+    "scope": "团队",
+    "inputs": {
+      "forecast_final": 11,
+      "otb_rooms": 11
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A13",
+    "observed_context": "12-05 查看 12-12：线上 38→69，线下 48→76，团队 11→11。"
+  },
+  {
+    "case_id": "BC-14",
+    "metric": "quote_change_rate",
+    "scope": "广州大厦",
+    "inputs": {
+      "previous_cny": 587,
+      "current_cny": 688
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A16",
+    "observed_context": "广州大厦 587→688 元，18:17:20 抓取；金融街威斯汀 1,163→1,225 元，18:16:45 抓取。"
+  },
+  {
+    "case_id": "BC-14",
+    "metric": "quote_change_rate",
+    "scope": "金融街威斯汀",
+    "inputs": {
+      "previous_cny": 1163,
+      "current_cny": 1225
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A16",
+    "observed_context": "广州大厦 587→688 元，18:17:20 抓取；金融街威斯汀 1,163→1,225 元，18:16:45 抓取。"
+  },
+  {
+    "case_id": "BC-20",
+    "metric": "market_forecast_total",
+    "scope": "策略页｜三市场终值",
+    "inputs": {
+      "online_final": 71,
+      "offline_final": 61,
+      "group_final": 11
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A22",
+    "observed_context": "日历 OF 142 间、在手 123 间、OTA 价 1,051 元、建议价 1,048 元。策略页实证终值为线上 71、线下 61、团队 11 间。"
+  },
+  {
+    "case_id": "BC-20",
+    "metric": "forecast_remaining_rooms",
+    "scope": "日历 OF｜观测数值复算",
+    "inputs": {
+      "forecast_final": 142,
+      "otb_rooms": 123
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A22",
+    "observed_context": "日历 OF 142 间、在手 123 间、OTA 价 1,051 元、建议价 1,048 元。策略页实证终值为线上 71、线下 61、团队 11 间。"
+  },
+  {
+    "case_id": "BC-21",
+    "metric": "online_remaining_rooms",
+    "scope": "策略页｜线上",
+    "inputs": {
+      "online_target": 148,
+      "online_otb": 55
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A23",
+    "observed_context": "线上目标 148、在手 55、还需 93 间，相似日线上均值 15.5 间。全店剩余 97 间，全部市场参考进单均值 19.2 间。"
+  },
+  {
+    "case_id": "BC-21",
+    "metric": "online_task_coverage",
+    "scope": "策略页｜线上",
+    "inputs": {
+      "mean_online_pickup": "15.5",
+      "online_remaining": 93,
+      "offline_otb": 57,
+      "group_otb": 11
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A23",
+    "observed_context": "线上目标 148、在手 55、还需 93 间，相似日线上均值 15.5 间。全店剩余 97 间，全部市场参考进单均值 19.2 间。 同页相邻案例22列出线下与团队在手，作为计算完整性条件。",
+    "related_sources": [
+      "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A24"
+    ]
+  },
+  {
+    "case_id": "BC-21",
+    "metric": "legacy_task_coverage",
+    "scope": "策略页｜旧版对照",
+    "inputs": {
+      "mean_all_market_pickup": "19.2",
+      "remaining_hotel_rooms": 97
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A23",
+    "observed_context": "线上目标 148、在手 55、还需 93 间，相似日线上均值 15.5 间。全店剩余 97 间，全部市场参考进单均值 19.2 间。"
+  },
+  {
+    "case_id": "BC-22",
+    "metric": "transient_otb_pace",
+    "scope": "线上及线下散客；团队另列",
+    "inputs": {
+      "online_otb": 55,
+      "offline_otb": 57,
+      "historical_transient_mean": "145.1"
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A24",
+    "observed_context": "线上 55、线下 57、团队 11 间。同星期、同提前天数的散客历史平均在手 145.1 间，页面标注 16 个样本。"
+  },
+  {
+    "case_id": "BC-23",
+    "metric": "competitor_price_gap",
+    "scope": "相对高阶组均价",
+    "inputs": {
+      "own_cny": 1051,
+      "reference_cny": 1356
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A25",
+    "observed_context": "分层表中高阶组当前均价 1,356 元；价差带表标为“vs 高阶锚最低价”，今日价差 −167 元，对应锚价 1,218 元。"
+  },
+  {
+    "case_id": "BC-23",
+    "metric": "competitor_price_gap",
+    "scope": "相对高阶最低锚价",
+    "inputs": {
+      "own_cny": 1051,
+      "reference_cny": 1218
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A25",
+    "observed_context": "分层表中高阶组当前均价 1,356 元；价差带表标为“vs 高阶锚最低价”，今日价差 −167 元，对应锚价 1,218 元。"
+  },
+  {
+    "case_id": "BC-24",
+    "metric": "room_balance",
+    "scope": "房态表账面余房",
+    "inputs": {
+      "room_base": 220,
+      "occupied_rooms": 121
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A26",
+    "observed_context": "12-10 查 12-12 抵达：房态表列出 12 个房型，出租 121 间。当天 07:12 同批房型明细另有 DE 2 间、SS6 0 间，合计 123 间，与 13 时档全店在手一致。"
+  },
+  {
+    "case_id": "BC-24",
+    "metric": "room_balance",
+    "scope": "全店策略页余房",
+    "inputs": {
+      "room_base": 220,
+      "occupied_rooms": 123
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A26",
+    "observed_context": "12-10 查 12-12 抵达：房态表列出 12 个房型，出租 121 间。当天 07:12 同批房型明细另有 DE 2 间、SS6 0 间，合计 123 间，与 13 时档全店在手一致。"
+  },
+  {
+    "case_id": "BC-24",
+    "metric": "room_balance",
+    "scope": "豪华双床账面余房",
+    "inputs": {
+      "room_base": 28,
+      "occupied_rooms": 26
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A26",
+    "observed_context": "12-10 查 12-12 抵达：房态表列出 12 个房型，出租 121 间。当天 07:12 同批房型明细另有 DE 2 间、SS6 0 间，合计 123 间，与 13 时档全店在手一致。"
+  },
+  {
+    "case_id": "BC-26",
+    "metric": "budget_attainment",
+    "scope": "2026年12月实际客房收入",
+    "inputs": {
+      "actual_room_revenue": 1193478,
+      "budget_room_revenue": 0
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A28",
+    "observed_context": "本月实际客房收入 1,193,478 元，预测 5,689,521 元，预算栏显示 0 元。"
+  },
+  {
+    "case_id": "BC-27",
+    "metric": "band_task_gap",
+    "scope": "页面给出的最近价格带 P25",
+    "inputs": {
+      "online_remaining": 93,
+      "p25_real_pickup": "12.5"
+    },
+    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A29",
+    "observed_context": "线上还需 93 间。全池 4 个相似日的线上进单为 12–20 间，均值 15.5。预警显示最接近价格带为 1,100–1,199 元，P25 为 12.5 间。"
+  }
+]

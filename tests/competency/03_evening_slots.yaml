@@ -1,0 +1,12 @@
+question: 12 月 5 日 20 时档和 21 时档的全店在手各是多少？
+status: confirmed
+answer_source: 开发手册.html#reconciliation
+calls:
+  - tool: query_otb
+    args: {hotel_id: 35, stay_date: "2026-12-12", observation: {kind: capture_slot, capture_date: "2026-12-05", capture_hour: 20}}
+    expect:
+      equals: {online_rooms: 38, total_rooms: 99}
+  - tool: query_otb
+    args: {hotel_id: 35, stay_date: "2026-12-12", observation: {kind: capture_slot, capture_date: "2026-12-05", capture_hour: 21}}
+    expect:
+      equals: {online_rooms: 38, total_rooms: 97}

@@ -1,0 +1,93 @@
+# 实体：业务里的“东西”。key 是唯一标识。
+- id: hotel
+  name: 酒店
+  definition: 本店或竞对酒店。本店的时区、价格政策和竞对集合都挂在酒店上。
+  key: [hotel_id]
+  attributes:
+    name: 酒店名称
+    timezone: 语义库 revmoment_semantic 内部存 UTC。业务表源时区见 sources.yaml。
+
+- id: stay_unit
+  name: 抵达日经营单元
+  definition: 一家酒店的一个住宿夜。多晚订单按住宿夜拆开计算。
+  key: [hotel_id, stay_date]
+
+- id: rate_product
+  name: 房价产品
+  definition: 比价的最小单位。房型、渠道、餐食、退改、是否含税、入住人数都相同，才算同一个产品。
+  key: [product_id]
+  attributes:
+    room_type: 房型
+    channel: 渠道
+    meal: 餐食
+    cancel_policy: 退改条件
+    tax_included: 是否含税
+    occupancy: 入住人数
+
+- id: quote_observation
+  name: 报价观测
+  definition: 某个产品在某个抵达日的一次报价抓取。observed_at 是抓取时间，available_at 是系统里能查到的时间，两者可能不同（报价晚到）。
+  key: [quote_id]
+  attributes:
+    price: 原币金额，与 currency 一同解释
+    currency: 报价记录的原币种
+    bookable: 抓取时是否可订
+    observed_at: 抓取时间
+    available_at: 系统可见时间
+    source: 数据来源
+
+- id: otb_snapshot
+  name: 在手快照
+  definition: 指定抵达日和观测小时档各市场的已订房量，覆盖和修订规则待核。
+  key: [hotel_id, stay_date, capture_date, capture_hour, sub_market]
+  attributes:
+    capture_date: 源表观测日期
+    capture_hour: 源表观测小时
+    created_at: 源行写入时间，写入时区待核
+    updated_at: 源行更新时间，写入时区待核
+    available_at: 源表暂无，待核
+
+- id: decision
+  name: 定价决策
+  definition: 一次定价运行的结果，引用当时的数据、本体版本和 Skill 版本。旧建议来自 sys_sugg_price，时间语义和价格字段的执行状态待核。
+  key: [decision_id]
+
+- id: room_type
+  name: 房型
+  key: [hotel_id, room_type_code]
+  definition: 门店房型代码标识的房量范围，渠道名称需另做映射。
+
+- id: market_segment
+  name: 分市场
+  key: [hotel_id, segment_code]
+  definition: 门店当前启用的市场树节点，末级市场代码决定在手范围。
+
+- id: inventory_snapshot
+  name: 库存快照
+  key: [hotel_id, stay_date, source_id]
+  definition: 记录房量范围及可用数，账面差额和渠道实际可售分别解释。
+
+- id: forecast_snapshot
+  name: 预测快照
+  key: [hotel_id, stay_date, source, source_id]
+  definition: 模型或实证对抵达日的预测，区分批次、市场和原始精度。
+
+- id: price_policy
+  name: 价格政策
+  key: [hotel_id, source_id]
+  definition: 带适用范围的限价与触发条件，当前登记不能证明历史生效。
+
+- id: price_observation
+  name: 本店价格观测
+  key: [hotel_id, source, source_id]
+  definition: 区分挂牌、建议、指令、核验与实际生效，按产品、渠道和时间取证。
+
+- id: sales_target
+  name: 销售目标
+  key: [hotel_id, stay_date, segment_code, version]
+  definition: 门店确认的经营目标，分市场预算和预测均不能直接替代。
+
+- id: channel
+  name: 销售渠道
+  key: [channel_code]
+  definition: 对外销售平台或分销渠道，跨平台报价需要单独核对。
