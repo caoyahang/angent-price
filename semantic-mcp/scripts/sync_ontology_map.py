@@ -1,4 +1,5 @@
 """Refresh the offline graph from the installed ontology and retain reviewed cases."""
+import argparse
 import csv
 import json
 import re
@@ -7,7 +8,13 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from revmoment_ontology import load_ontology, list_ontology
 
-docs = Path(__file__).resolve().parents[3] / "docs"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--docs-dir", type=Path, default=Path(__file__).resolve().parents[3] / "docs",
+                    help="含原始地图和两份 CSV 的项目资料目录")
+docs = parser.parse_args().docs_dir.resolve()
+for name in ("本体地图.html", "本体地图.csv", "能力与验收.csv"):
+    if not (docs / name).is_file():
+        parser.error(f"缺少 {docs / name}，请用 --docs-dir 指定项目资料目录。")
 page = docs / "本体地图.html"
 html = page.read_text()
 block = re.search(r'<script id="model" type="application/json">(.*?)</script>', html)

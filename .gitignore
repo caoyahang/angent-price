@@ -1,0 +1,31 @@
+# Local settings and credentials at any service depth
+.local/
+.screct/
+.secrets/
+.env
+.env.*
+!.env.example
+db-pwd.txt
+db-info.txt
+*.pem
+*.key
+.pgpass
+
+# Runtime data, caches and build output
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.db
+*.log
+logs/
+pgdata/
+*.dump
+.venv/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+dist/
+build/
+*.egg-info/
+.DS_Store

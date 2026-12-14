@@ -107,7 +107,7 @@
     <p class="product">RevMoment / 本体 0.7.0 · MCP 0.3.0</p>
     <h1>开发手册</h1>
     <p class="lede">启动 RevMoment 只读 MCP，核对生产证据、冻结样本及工作簿案例，交给收益经理在 WorkBuddy 逐题验收。</p>
-    <a class="hero-action" href="../../docs/WorkBuddy经理试问.md">打开 40 道经理验收用例</a>
+    <a class="hero-action" href="../docs/WorkBuddy经理试问.md">打开 40 道经理验收用例</a>
   </div>
 </header>
 <div class="layout">
@@ -127,7 +127,7 @@
   <main id="main">
     <section id="acceptance">
       <h2>业务验收入口</h2>
-      <p>2026-12-12 · <a href="../../docs/本体语义MCP首版验收.md">首版验收报告</a> · <a href="../../docs/本体地图.html">本体地图</a> · <a href="https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=VxLSgO">腾讯文档「能力与验收」</a></p>
+      <p>2026-12-12 · <a href="../docs/本体语义MCP首版验收.md">首版验收报告</a> · <a href="../docs/开发与验收.md#本体地图">本体地图与资料说明</a> · <a href="https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=VxLSgO">腾讯文档「能力与验收」</a></p>
       <p>151 项离线测试和 18 项 PostgreSQL 测试通过。实库连接公布 9 个只读工具。专家确认、经理试问与工程测试分别登记。</p>
       <p>收益经理可以从生产只读样本开始。使用北京泛太平洋（35），固定 2026-12-12 抵达和 2026-12-10 13 时留存档。每个用例都给出试问原句、预期结果及核对依据。</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="经理验收用例分组">
@@ -141,13 +141,13 @@
         </table>
       </div>
       <p>技术同事先确认连接和工具清单。经理逐题试问，按通过、不通过或阻塞登记。数字结果与解释分别核对，尤其注意留存档与历史可见性、挂牌与生效、账面余量与实际可售。</p>
-      <p><a href="../../docs/WorkBuddy经理试问.md">经理试问题目及判定表</a> · <a href="../../docs/生产定价证据验收.md">生产逐字段对账与先前试问记录</a></p>
+      <p><a href="../docs/WorkBuddy经理试问.md">经理试问题目及判定表</a> · <a href="../docs/生产定价证据验收.md">生产逐字段对账与先前试问记录</a></p>
     </section>
 
     <section id="start">
       <h2>启动与连接</h2>
       <h3>先跑样本服务</h3>
-      <p>以下命令在项目的 <code>services/semantic-mcp/</code> 目录运行。需要 Python 3.12+ 和 uv。先安装依赖，再直接核对 08 时档。</p>
+      <p>以下命令在项目的 <code>semantic-mcp/</code> 目录运行。需要 Python 3.12+ 和 uv。先安装依赖，再直接核对 08 时档。</p>
       <pre><code>uv sync --locked
 uv run semantic-mcp --sample --check 2026-12-12 --hotel 35 --slot 2026-12-03T08</code></pre>
       <p>自检应返回 <code>online_rooms=38</code> 和 <code>total_rooms=90</code>。然后启动服务，保持终端打开。</p>
@@ -194,7 +194,7 @@ SEMANTIC_PORT=8767 uv run semantic-mcp --local-config .screct</code></pre>
         </table>
       </div>
       <h3>生产定价证据</h3>
-      <p>用以下参数向 <code>query_stay_evidence</code> 发起查询。预测返回同观测日留存版本，房态为同日房型批次，挂牌是指定小时结束前的抓取价，限价返回当前配置。字段差异与源行见<a href="../../docs/生产定价证据验收.md">生产逐字段对账</a>。</p>
+      <p>用以下参数向 <code>query_stay_evidence</code> 发起查询。预测返回同观测日留存版本，房态为同日房型批次，挂牌是指定小时结束前的抓取价，限价返回当前配置。字段差异与源行见<a href="../docs/生产定价证据验收.md">生产逐字段对账</a>。</p>
       <pre><code>{
   "hotel_id": 35, "stay_date": "2026-12-12",
   "observation": {"kind": "capture_slot", "capture_date": "2026-12-10", "capture_hour": 13}
@@ -240,7 +240,7 @@ SEMANTIC_PORT=8767 uv run semantic-mcp --local-config .screct</code></pre>
       <h3>构建与回归</h3>
       <pre><code>SEMANTIC_TEST_LOCAL_CONFIG=.screct uv run pytest -q
 uv build --wheel --all-packages</code></pre>
-      <p>安装 dist 中两个 0.3.0 wheel。样本模式从含 tests/fixtures 的源码目录启动。更新指标时同步 <a href="packages/revmoment-ontology/src/revmoment_ontology/catalog.py">catalog.py</a> 的 routes 与 PROJECTIONS，核对单位和依赖环。将最新能力与验收 CSV 保存到项目 docs 目录，再从服务目录执行 <code>uv run python scripts/sync_ontology_map.py</code> 刷新地图。</p>
+      <p>安装 dist 中两个 0.3.0 wheel。样本模式从含 tests/fixtures 的源码目录启动。更新指标时同步 <a href="packages/revmoment-ontology/src/revmoment_ontology/catalog.py">catalog.py</a> 的 routes 与 PROJECTIONS，核对单位和依赖环。将最新能力与验收 CSV 保存到完整工作区上层的项目资料目录，再从服务目录执行 <code>uv run python scripts/sync_ontology_map.py</code> 刷新地图。</p>
     </section>
 
     <section id="reconciliation">
@@ -299,7 +299,7 @@ uv build --wheel --all-packages</code></pre>
 
     <section id="tutorial">
       <h2>从收益经理的两个问题入手</h2>
-      <p>以下示例在 <code>services/semantic-mcp/</code> 下运行，使用 Python 3.12+ 和 <code>uv sync --locked</code> 安装的环境。<code>load_sample_engine</code> 从源码仓库加载样本，实库调用方传入自己的只读 SQLAlchemy Engine。</p>
+      <p>以下示例在 <code>semantic-mcp/</code> 下运行，使用 Python 3.12+ 和 <code>uv sync --locked</code> 安装的环境。<code>load_sample_engine</code> 从源码仓库加载样本，实库调用方传入自己的只读 SQLAlchemy Engine。</p>
       <h3>12 月 12 日抵达的，在指定小时档已经订了多少间？</h3>
       <pre><code>from revmoment_ontology import load_ontology
 from revmoment_ontology.otb import CaptureSlotObservation, query_otb

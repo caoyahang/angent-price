@@ -1,0 +1,27 @@
+name: revmoment-ai
+services:
+  postgres:
+    image: postgres:16.15
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: revmoment_ai
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin
+      TZ: Asia/Shanghai
+      POSTGRES_INITDB_ARGS: --encoding=UTF8
+    command: ["postgres", "-c", "timezone=Asia/Shanghai"]
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    secrets:
+      - admin
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "revmoment_ai"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+secrets:
+  admin:
+    file: .local/admin
+volumes:
+  pgdata:

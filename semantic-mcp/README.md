@@ -9,7 +9,7 @@
 | 修改竞对报价的可比性、币种与历史时点规则 | [报价查询](packages/revmoment-ontology/src/revmoment_ontology/quotes.py) · [报价读取](packages/revmoment-ontology/src/revmoment_ontology/quote_source.py) |
 | 修改 MCP 工具、传输或审计 | [MCP 服务](src/semantic_mcp/server.py) · [协议返回](src/semantic_mcp/responses.py) · [调用记录](src/semantic_mcp/audit.py) |
 
-以下命令均在 `services/semantic-mcp/` 目录下运行。
+以下命令均在 `semantic-mcp/` 目录下运行。
 
 ## 在 Python 应用中调用
 
@@ -83,16 +83,16 @@ uv run pytest
 
 Python 可直接调用 `revmoment_ontology.query_net_pickup`，MCP 使用同名工具。传入酒店、抵达日和两个 `capture_slot`，省略 `market` 取全店汇总，传 `WHO` 取该源市场。两档须按时间递增。结果返回两端证据及净差，单位为间。
 
-可用 `uv run semantic-mcp --sample --quote-counterexample` 启动 150 USD 报价反例。默认样本仍使用人民币 q6。[经理试问](../../docs/WorkBuddy经理试问.md)
+可用 `uv run semantic-mcp --sample --quote-counterexample` 启动 150 USD 报价反例。默认样本仍使用人民币 q6。[经理试问](../docs/WorkBuddy经理试问.md)
 
 
 `calculate_case_metric` 仅由样本服务公布，参数如 `{"case_id":"BC-21"}`。冻结输入位于 [案例输入](tests/fixtures/workbook/case_metrics.json)。[双入口用例](tests/test_pricing_evidence_acceptance.py)按独立预期验证两个入口的数值、源行、公式及缺项。生产接入待补的数据字段见工作簿「能力与验收」。
 
-PostgreSQL 按请求酒店调用 `query_stay_evidence`，返回指定留存档的三市场在手，以及同日预测、散客 Pace、房型账面、挂牌和当前限价。[生产验收](../../docs/生产定价证据验收.md)
+PostgreSQL 按请求酒店调用 `query_stay_evidence`，返回指定留存档的三市场在手，以及同日预测、散客 Pace、房型账面、挂牌和当前限价。[生产验收](../docs/生产定价证据验收.md)
 
 ## 本体 0.7.0 与服务 0.3.0
 
-[首版验收、实库限制及复验参数](../../docs/本体语义MCP首版验收.md) · [指标查询与路由](packages/revmoment-ontology/src/revmoment_ontology/catalog.py)
+[首版验收、实库限制及复验参数](../docs/本体语义MCP首版验收.md) · [指标查询与路由](packages/revmoment-ontology/src/revmoment_ontology/catalog.py)
 
 1. 先用 tools/list 核对可用工具。调用 list_ontology，kind 可选 metric、entity、relation、concept、influence、source。指标 routes 指明当前后端提供的查询或样本入口，空列表表示当前不可直接计算。
 2. 用 describe 查看直接输入、递归 dependencies、来源和关系。查询实库留存档时，按目录指引调用 get_metric。该工具按需读取相关证据，不获取无关的挂牌或价格指令。
