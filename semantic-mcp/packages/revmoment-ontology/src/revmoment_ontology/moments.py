@@ -1,0 +1,301 @@
+"""收益时刻：信号→打标→日归因→结算的查询与机制说明。"""
+
+from __future__ import annotations
+
+import json
+from datetime import date, datetime, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from pydantic import Field
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
+
+from .entities import require_hotel
+from .ontology import Ontology
+from .parsing import parse_date
+from .queries import load_sql
+from .results import Result
+from .serialization import clean
+
+LOCAL_ZONE = ZoneInfo("Asia/Shanghai")
+ROW_LIMIT = 500
+LEDGER_LIMIT = 2000
+
+LIFECYCLE = [
+    {
+        "stage": "1. 信号生成",
+        "tables": ["public.rev_signal", "public.revenue_moment_signal_override"],
+        "explanation": "AI/规则按抵达日 target_date 输出收益信号：signal_type=low_price_volume（低价多收）或 full_house_premium（满房溢价）；"
+                       "低价多收时刻价值 =（当日线上散客进单量 − 基准散客售房数）× 线上散客平均房价，不使用“降价保本所需增量”或净贡献/保本表述；"
+                       "带 capture_date/dba/direction/suggested_action/projection/evidence/confidence/reasoning/model/review_status/rule_verdict。"
+                       "人工软覆盖写入 revenue_moment_signal_override 按 (target_date, signal_type) 改变有效状态，不删除或改写原始信号行。",
+    },
+    {
+        "stage": "2. 打标",
+        "tables": ["public.revenue_moment_marker"],
+        "explanation": "对抵达日 arrival_date 生成收益时刻标记：marker_type=FULL_HOUSE（满房溢价）或 LOW_PRICE_GAIN（低价多收），"
+                       "status=ACTIVE 参与结算、CANCELLED 不参与；锚价 anchor_ota_price 取首次打标时刻的 OTA 挂牌价，"
+                       "并记录 ota_platform/ota_source_table/ota_source_id/ota_captured_at/marker_snapshot/calc_version/marked_by/marked_at；取消记录 cancel_* 字段。",
+    },
+    {
+        "stage": "3. 日归因台账",
+        "tables": ["public.revenue_moment_daily_ledger"],
+        "explanation": "按 marker_id 逐日记录 observation_date 的 public_pickup_rooms（当日线上散客增量进单）、"
+                       "observed_ota_price、anchor_ota_price、price_delta、daily_value（日价值 = 价差 × 当日线上散客增量进单，按 data_quality/calculation_detail 标注质量）、calculated_at。"
+                       "低价多收(LOW_PRICE_GAIN)按“（当日线上散客进单量 − 基准散客售房数）× 线上散客平均房价”口径解释，不按净贡献/保本反推。",
+    },
+    {
+        "stage": "4. 结算与收益时刻行",
+        "tables": ["public.rev_moment"],
+        "explanation": "按 hotel_id+arrival_date 幂等重算结算，写入收益时刻行：moment_time、moment_type（chain 链上点 / chain_realized 已实现终局 / "
+                       "terminal 终局 / final_position 最终立场）、role、ai_price/pre_price/final_price、exec_status、reaffirm_count、window_end、context、result；"
+                       "价值字段 value_pool（realized 已实现 / opportunity 机会）、confidence、calc_method（M1-M6/UNI）、value_amount（CNY）、ai_correct、"
+                       "assumptions、source_table/source_id、settled_at。未结算时 value_amount 留空；按 moment_type 分拆：raise 为满房溢价时刻价值，cut 为低价多收时刻价值。",
+    },
+    {
+        "stage": "5. 读取与本工具口径",
+        "tables": [],
+        "explanation": "本工具按 arrival_date（或 start_date/end_date 区间）并行返回 rev_moment、markers、signals（按 target_date）、overrides（按 target_date）"
+                       "与 marker 关联的 daily_ledger，并按抵达日汇总已实现/机会价值与未结算数量。",
+    },
+]
+
+
+class RevenueMomentsResult(Result):
+    hotel_id: int
+    hotel_name: str
+    start_date: date | None = None
+    end_date: date | None = None
+    arrival_date: date | None = None
+    summary: dict[str, Any]
+    by_arrival_date: list[dict[str, Any]] = Field(default_factory=list)
+    moments: list[dict[str, Any]] = Field(default_factory=list)
+    markers: list[dict[str, Any]] = Field(default_factory=list)
+    signals: list[dict[str, Any]] = Field(default_factory=list)
+    overrides: list[dict[str, Any]] = Field(default_factory=list)
+    ledger: list[dict[str, Any]] = Field(default_factory=list)
+    ledger_summary: dict[str, Any]
+    low_price_gain: dict[str, Any] = Field(default_factory=dict)
+    lifecycle: list[dict[str, Any]]
+    notes: list[str] = Field(default_factory=list)
+
+
+def supports_revenue_moments(engine: Engine | None) -> bool:
+    return engine is not None and engine.dialect.name == "postgresql"
+
+
+def _connect(engine: Engine):
+    if not supports_revenue_moments(engine):
+        raise ValueError("该收益时刻查询需要 PostgreSQL 业务库。")
+    return engine.connect()
+
+
+def _many(conn, name: str, params: dict) -> list[dict]:
+    return [dict(row) for row in conn.execute(text(load_sql(name)), params).mappings().all()]
+
+
+def _as_date(value: Any) -> date | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None
+
+
+def _sum_moment_type(rows: list[dict], moment_type: str) -> float:
+    return round(sum(float(row["value_amount"]) for row in rows
+                     if row.get("moment_type") == moment_type and row.get("value_amount") is not None), 2)
+
+
+def _sum_values(rows: list[dict], pool: str | None = None) -> float:
+    total = 0.0
+    for row in rows:
+        if pool is not None and row.get("value_pool") != pool:
+            continue
+        value = row.get("value_amount")
+        if value is not None:
+            total += float(value)
+    return round(total, 2)
+
+
+def _maybe_json(value: Any) -> Any:
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except (TypeError, ValueError):
+            return None
+    return value
+
+
+def _low_price_gain(signals: list[dict], markers: list[dict]) -> dict[str, Any]:
+    lp_signals = [row for row in signals
+                  if str(row.get("signal_type") or "").lower() in {"low_price_volume", "low_price_gain"}]
+    lp_markers = [row for row in markers
+                  if "LOW_PRICE" in str(row.get("marker_type") or "").upper()]
+    active = [row for row in lp_markers if str(row.get("status") or "").upper() == "ACTIVE"]
+    projections = []
+    for row in lp_signals:
+        proj = _maybe_json(row.get("projection"))
+        evidence = _maybe_json(row.get("evidence"))
+        projections.append({
+            "signal_id": row.get("id"),
+            "target_date": clean(row.get("target_date")),
+            "capture_date": clean(row.get("capture_date")),
+            "projection": clean(proj) if proj is not None else clean(row.get("projection")),
+            "evidence": clean(evidence) if evidence is not None else None,
+        })
+    return {
+        "definition": "低价多收时刻价值 =（当日线上散客进单量 − 基准散客售房数）× 线上散客平均房价",
+        "formula": "（当日线上散客进单量 − 基准散客售房数）× 线上散客平均房价",
+        "excluded_terminology": ["降价保本所需增量", "净贡献保本"],
+        "signal_count": len(lp_signals),
+        "marker_count": len(lp_markers),
+        "active_marker_count": len(active),
+        "markers": clean(lp_markers),
+        "signals": projections,
+        "price_band_forecast_available": False,
+        "missing_reason": "price_band_forecast_unavailable",
+        "projection_note": "信号 projection 中的 est_increment/counterfactual_basis/delta_revpar_formula 仅作历史证据保留，"
+                           "口径解释以“（当日线上散客进单量 − 基准散客售房数）× 线上散客平均房价”为准，不使用降价保本或净贡献表述。",
+    }
+
+
+def query_revenue_moments(ontology: Ontology, engine: Engine, hotel_id: int,
+                          arrival_date: str | None = None, start_date: str | None = None,
+                          end_date: str | None = None) -> RevenueMomentsResult:
+    hotel = require_hotel(engine, hotel_id)
+    single = None
+    start = end = None
+    if arrival_date:
+        single = parse_date("arrival_date", arrival_date)
+        start = end = single
+    elif start_date or end_date:
+        if not start_date:
+            raise ValueError("请提供 arrival_date，或同时/单独提供 start_date（end_date 缺省等于 start_date）。")
+        start = parse_date("start_date", start_date)
+        end = parse_date("end_date", end_date) if end_date else start
+        if end < start:
+            raise ValueError("end_date 不能早于 start_date。")
+        if (end - start).days > 366:
+            raise ValueError("收益时刻查询区间请控制在 366 天以内。")
+    flags = ["source_history_unverified"]
+    notes = ["信号按 target_date 过滤，标记/收益时刻按 arrival_date 过滤，人工覆盖按 target_date 过滤。"]
+    with _connect(engine) as conn:
+        if start is None:
+            bounds = conn.execute(text(load_sql("moments_date_bounds")), {"hotel_id": hotel_id}).mappings().first()
+            max_date = _as_date(bounds["max_date"]) if bounds else None
+            if max_date is None:
+                return RevenueMomentsResult(
+                    hotel_id=hotel_id, hotel_name=hotel["hotel_name"], start_date=None, end_date=None,
+                    arrival_date=None, summary={"moments_count": 0, "markers_count": 0, "signals_count": 0,
+                                                "overrides_count": 0, "settled_count": 0, "unsettled_count": 0,
+                                                "realized_value": 0.0, "opportunity_value": 0.0, "total_value": 0.0,
+                                                "full_house_value": 0.0, "low_price_gain_value": 0.0},
+                    ledger_summary={"rows": 0, "daily_value_sum": 0.0},
+                    low_price_gain=_low_price_gain([], []), lifecycle=LIFECYCLE, notes=notes,
+                    ontology_version=ontology.version, quality_flags=flags,
+                    quality_notes=ontology.flag_notes(flags),
+                )
+            end = max_date
+            start = max_date - timedelta(days=29)
+            notes.append("未指定日期，默认返回最近 30 个自然日（截至该酒店 rev_moment 最新 arrival_date）。")
+        params = {"hotel_id": hotel_id, "start_date": start, "end_date": end, "row_limit": ROW_LIMIT}
+        moments = _many(conn, "moments_range", params)
+        markers = _many(conn, "moment_markers_range", params)
+        signals = _many(conn, "moment_signals_range", params)
+        overrides = _many(conn, "moment_overrides_range", params)
+        marker_ids = [row["id"] for row in markers if row.get("id") is not None]
+        ledger = []
+        if marker_ids:
+            ledger = _many(conn, "moment_ledger_by_ids", {
+                "marker_ids": marker_ids, "row_limit": LEDGER_LIMIT,
+            })
+    for label, rows in (("moments", moments), ("markers", markers), ("signals", signals), ("overrides", overrides)):
+        if len(rows) >= ROW_LIMIT:
+            notes.append(f"{label} 返回达到上限 {ROW_LIMIT} 行，结果可能被截断，请缩小日期区间。")
+    if len(ledger) >= LEDGER_LIMIT:
+        notes.append(f"ledger 返回达到上限 {LEDGER_LIMIT} 行，结果可能被截断。")
+    settled = [row for row in moments if row.get("settled_at") is not None]
+    unsettled = [row for row in moments if row.get("settled_at") is None]
+    active_markers = [row for row in markers if str(row.get("status") or "").upper() == "ACTIVE"]
+    summary = {
+        "moments_count": len(moments),
+        "settled_count": len(settled),
+        "unsettled_count": len(unsettled),
+        "realized_value": _sum_values(moments, "realized"),
+        "opportunity_value": _sum_values(moments, "opportunity"),
+        "total_value": _sum_values(moments),
+        "full_house_value": _sum_moment_type(moments, "raise"),
+        "low_price_gain_value": _sum_moment_type(moments, "cut"),
+        "markers_count": len(markers),
+        "active_markers_count": len(active_markers),
+        "cancelled_markers_count": len(markers) - len(active_markers),
+        "signals_count": len(signals),
+        "overrides_count": len(overrides),
+        "value_pool_counts": {
+            str(pool or "none"): sum(1 for row in moments if row.get("value_pool") == pool)
+            for pool in sorted({row.get("value_pool") for row in moments}, key=lambda x: str(x))
+        },
+        "review_status_counts": {
+            str(status or "none"): sum(1 for row in signals if row.get("review_status") == status)
+            for status in sorted({row.get("review_status") for row in signals}, key=lambda x: str(x))
+        },
+    }
+    day_keys = sorted({
+        day for day in (
+            [_as_date(row.get("arrival_date")) for row in moments]
+            + [_as_date(row.get("arrival_date")) for row in markers]
+            + [_as_date(row.get("target_date")) for row in signals]
+            + [_as_date(row.get("target_date")) for row in overrides]
+        ) if day is not None
+    })
+    by_day = []
+    for day in day_keys:
+        day_moments = [row for row in moments if _as_date(row.get("arrival_date")) == day]
+        day_markers = [row for row in markers if _as_date(row.get("arrival_date")) == day]
+        day_signals = [row for row in signals if _as_date(row.get("target_date")) == day]
+        day_overrides = [row for row in overrides if _as_date(row.get("target_date")) == day]
+        day_active = [row for row in day_markers if str(row.get("status") or "").upper() == "ACTIVE"]
+        by_day.append({
+            "date": day.isoformat(),
+            "moments_count": len(day_moments),
+            "settled_count": sum(1 for row in day_moments if row.get("settled_at") is not None),
+            "realized_value": _sum_values(day_moments, "realized"),
+            "opportunity_value": _sum_values(day_moments, "opportunity"),
+            "total_value": _sum_values(day_moments),
+            "full_house_value": _sum_moment_type(day_moments, "raise"),
+            "low_price_gain_value": _sum_moment_type(day_moments, "cut"),
+            "markers_count": len(day_markers),
+            "active_markers_count": len(day_active),
+            "signals_count": len(day_signals),
+            "overrides_count": len(day_overrides),
+        })
+    ledger_summary = {
+        "rows": len(ledger),
+        "daily_value_sum": round(sum(float(row["daily_value"]) for row in ledger
+                                     if row.get("daily_value") is not None), 2),
+        "marker_ids": len({row.get("marker_id") for row in ledger}),
+    }
+    if unsettled:
+        flags.append("moment_value_unset")
+    if markers:
+        flags.append("anchor_ota_priority")
+    low_price_gain = _low_price_gain(signals, markers)
+    if low_price_gain["signal_count"] or low_price_gain["marker_count"]:
+        flags.append("price_band_forecast_unavailable")
+    flags = list(dict.fromkeys(flags))
+    return RevenueMomentsResult(
+        hotel_id=hotel_id, hotel_name=hotel["hotel_name"], start_date=start, end_date=end,
+        arrival_date=single, summary=summary, by_arrival_date=by_day,
+        moments=clean(moments), markers=clean(markers), signals=clean(signals),
+        overrides=clean(overrides), ledger=clean(ledger), ledger_summary=ledger_summary,
+        low_price_gain=low_price_gain, lifecycle=LIFECYCLE, notes=notes,
+        ontology_version=ontology.version,
+        quality_flags=flags, quality_notes=[*ontology.flag_notes(flags), *notes],
+    )

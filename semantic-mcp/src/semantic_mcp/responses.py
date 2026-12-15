@@ -2,7 +2,12 @@
 
 from pydantic import BaseModel, ConfigDict
 
-from revmoment_ontology import MetricEvidence, CaseMetricResult, ComparableQuoteResult, DescribeResult, EntityResult, NetPickupResult, OtbResult, ScalarResult, StayEvidenceResult
+from revmoment_ontology import (CaseMetricResult, ComparableQuoteResult, DescribeResult, EntityResult,
+                               LastYearResult, MetricEvidence, MonthlyOverviewResult,
+                               NetPickupResult, OperatingActualsResult, OtbResult, PostedPricesResult,
+                               PricingDecisionResult, RevenueMomentsResult, ScalarResult,
+                               StayEvidenceResult, StrategyDashboardResult, TeamOrdersResult,
+                               TrafficResult)
 
 
 class CallIdentifiers(BaseModel):
@@ -48,3 +53,39 @@ class CaseMetricsResponse(CallIdentifiers):
     ontology_version: str
     quality_notes: list[str]
     results: list[CaseMetricResult]
+
+
+class OperatingActualsResponse(OperatingActualsResult, CallIdentifiers):
+    pass
+
+
+class MonthlyOverviewResponse(MonthlyOverviewResult, CallIdentifiers):
+    pass
+
+
+class LastYearResponse(LastYearResult, CallIdentifiers):
+    pass
+
+
+class PostedPricesResponse(PostedPricesResult, CallIdentifiers):
+    pass
+
+
+class StrategyDashboardResponse(StrategyDashboardResult, CallIdentifiers):
+    pass
+
+
+class RevenueMomentsResponse(RevenueMomentsResult, CallIdentifiers):
+    pass
+
+
+class TrafficResponse(TrafficResult, CallIdentifiers):
+    pass
+
+
+class PricingDecisionResponse(PricingDecisionResult, CallIdentifiers):
+    pass
+
+
+class TeamOrdersResponse(TeamOrdersResult, CallIdentifiers):
+    pass

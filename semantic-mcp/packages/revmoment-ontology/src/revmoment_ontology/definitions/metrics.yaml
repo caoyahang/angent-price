@@ -2,15 +2,16 @@
 - id: high_tier_min_comparable_price
   name: 高阶竞对最低可比价
   definition: >-
-    决策时点有效的高阶竞对中，与本店指定公开价产品可比的产品，
-    各取截至该时点已抓取且已可见的最后一条报价。仅对可订、同条件的人民币公开房价取最低值。
+    决策时点有效的高阶竞对（经理确认或公开报价高于本店基础房型最低公开价 BAR 价）中，
+    与本店指定公开价产品可比的产品，各取截至该时点已抓取且已可见的最后一条报价，
+    再在多家高阶竞对中取同一时点的最低价。仅对可订、同条件的人民币公开房价参与比较。
   unit: CNY
-  grain: [hotel, stay_unit, rate_product]
-  inputs: [competes_with, comparable_to, quote_observation]
+  grain: [hotel, stay_unit]
+  inputs: [competes_with, quote_observation]
   as_of_rule: >-
-    竞对关系和产品对应取当时有效且已登记的版本；
+    竞对关系取当时有效且已登记的版本；
     报价的 observed_at 和 available_at 均不晚于 as_of，按 observed_at、available_at 依次选取最新报价。两项时间同时并列时排除该产品，逐条列出所有并列源行，即使金额相同。
-  sources: [demo_rate_product, demo_competitor, demo_comparability, demo_quote]
+  sources: [demo_competitor, demo_comparability, demo_quote]
   edge_cases:
     - 同层重复登记只计算一次；同时登记为多个有效层级时排除该竞对并列出冲突记录
     - 某竞对的最新报价不可订时剔除，在 excluded 里写明原因，不回退到更早的可订报价
@@ -22,29 +23,46 @@
 - id: low_tier_max_comparable_price
   name: 低阶竞对最高可比价
   definition: >-
-    决策时点有效的低阶竞对中，与本店指定公开价产品可比的产品，
-    各取截至该时点已抓取且已可见的最后一条报价。仅对可订、同条件的人民币公开房价取最高值。
+    比本酒店公开价（基础房型最低公开价 BAR 价）低的多个低阶竞对中，与本店指定公开价产品
+    可比的产品，各取截至该时点已抓取且已可见的最后一条报价。仅对可订、同条件的人民币公开房价取最高值。
   unit: CNY
-  grain: [hotel, stay_unit, rate_product]
-  inputs: [competes_with, comparable_to, quote_observation]
-  as_of_rule: 同高阶竞对最低可比价。
-  sources: [demo_rate_product, demo_competitor, demo_comparability, demo_quote]
+  grain: [hotel, stay_unit]
+  inputs: [competes_with, quote_observation]
+  as_of_rule: >-
+    同高阶竞对最低可比价；低阶先按“报价低于本店 BAR 价”筛选，本店价缺失时无法判定低阶，保留缺项不推断。
+  sources: [demo_competitor, demo_comparability, demo_quote]
   edge_cases:
-    - 处理方式同高阶竞对最低可比价
+    - 只纳入低于本店公开价的竞对；等于或高于本店价的不算低阶
+    - 本店公开价缺失时低阶分层未知，返回空值并标注原因
+    - 其他处理方式同高阶竞对最低可比价
 
-- id: breakeven_volume_lift
-  name: 降价保本所需增量
+- id: low_price_gain
+  name: 低价多收
+  status: draft
   definition: >-
-    从现价降到候选价，销量至少要增加的比例，房费收入才不低于维持现价。
-    公式：现价 ÷ 候选价 − 1。例如 1,099 元降到 988 元，约为 11.2%。
-  unit: ratio
-  grain: [hotel, stay_unit, rate_product]
-  inputs: [price_observation]
-  as_of_rule: 不读数据，只用传入的两个价格。
-  sources: []
+    低价多收时刻价值 =（当日线上散客进单量 − 基准散客售房数）× 线上散客平均房价。
+    基准散客售房数取同星期公开市场基准（过去一年同星期线上散客实际入住截尾均值×季节系数，剔除事件日）；
+    线上散客平均房价取抵达日线上散客实现均价。不再表述为“降价保本所需增量”，也不引入净贡献口径。
+  unit: CNY
+  grain: [hotel, stay_unit]
+  inputs: [online_otb, historical_transient_mean, average_daily_rate]
+  as_of_rule: 当日线上散客进单量与实现均价取观测日留存；基准取观测前同星期基准，缺失时留空不推断。
+  sources: [rev_signal, daily_pace, otb_hourly, revenue_marker, static_daily]
   edge_cases:
-    - 假设佣金率相同，不计其他变动成本和退订重订；考虑这些因素时门槛更高
-    - 候选价不低于现价时不适用
+    - 基准或线上散客平均房价缺失时留空并标注原因，不用全店进单均值替代
+    - 不按净贡献、佣金或降价保本门槛反推
+- id: price_band_online_pickup_forecast
+  name: 定价价格带线上散客进单量预测
+  status: draft
+  definition: 按定价所选价格带预测的线上散客进单量，不是全店终值预测；当前留存表未直接保存该预测，需定价模型按价格带计算。
+  unit: rooms
+  grain: [hotel, stay_unit]
+  inputs: [otb_snapshot, market_segment]
+  as_of_rule: 取观测时点前已可见的线上散客在手与价格带参数，缺失价格带参数时返回缺项。
+  sources: [daily_pace, otb_hourly, segment_tree]
+  edge_cases:
+    - 价格带样本不足或模型未计算时返回 price_band_forecast_unavailable
+    - 不用相似日全店进单均值替代价格带预测
 
 - id: online_otb
   name: 线上在手
@@ -123,45 +141,33 @@
   sources: [stay_empirical]
   edge_cases:
   - 缺少必要输入时留空。真实零值保留。
-- id: legacy_task_coverage
-  name: 旧版全店任务覆盖
-  status: draft
-  definition: 全市场参考进单均值 ÷ 全店剩余
-  unit: ratio
-  grain:
-  - hotel
-  - stay_unit
-  inputs: [sales_target, hotel_otb]
-  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
-  sources: []
-  edge_cases:
-  - 缺少必要输入时留空。分母为零或非正数时留空并给原因。
 - id: online_remaining_rooms
   name: 线上剩余任务
   status: draft
-  definition: 线上目标 − 线上在手
+  definition: max(0, 线上目标 − round(线上在手))；与门店限价/线下抑制配置无关。
   unit: rooms
   grain:
   - hotel
   - stay_unit
   inputs: [online_target_rooms, online_otb]
   as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
-  sources: []
+  sources: [otb_hourly]
   edge_cases:
-  - 缺少必要输入时留空。真实零值保留。
+  - 缺少必要输入时留空。真实零值保留。门店限价/线下抑制参数不参与计算。
 - id: online_target_rooms
   name: 线上最终目标
   status: draft
-  definition: max(0, 满房目标 − 线下终值 − 团队在手)
+  definition: max(0, round(满房目标 − 线下终值 − 团队在手))，线下/团队取最新可用分市场预测（实证优先，间隔超过15个百分点改模型）；门店限价、线下抑制配置与繁忙日阈值不参与本目标计算，与线上最终目标无关联。
   unit: rooms
   grain:
   - hotel
   - stay_unit
   inputs: [sales_target, forecast_snapshot, group_otb]
   as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
-  sources: []
+  sources: [walkin_limits, stay_empirical, stay_model]
   edge_cases:
   - 缺少必要输入时留空。真实零值保留。
+  - 门店限价、线下抑制配置不参与计算，不以限价参数截断线上目标
 - id: online_task_coverage
   name: 线上任务参考
   status: draft
@@ -172,7 +178,7 @@
   - stay_unit
   inputs: [online_remaining_rooms, otb_snapshot]
   as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
-  sources: []
+  sources: [otb_hourly, segment_tree]
   edge_cases:
   - 缺少必要输入时留空。分母为零或非正数时留空并给原因。
 - id: transient_otb_pace
@@ -191,16 +197,17 @@
 - id: competitor_price_gap
   name: 竞对价差
   status: draft
-  definition: 本店价 − 同条件参照价
+  definition: 本店 OTA 公开价 − 高阶竞对最低可比价（或低阶竞对最高可比价）。本店价高于高阶最低价为正价差，高于低阶最高价说明相对低阶竞对溢价。
   unit: CNY
   grain:
   - hotel
   - stay_unit
-  inputs: [price_observation, quote_observation]
-  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
-  sources: []
+  inputs: [own_ota_listing_price, high_tier_min_comparable_price, low_tier_max_comparable_price]
+  as_of_rule: 使用同一观测时点与同条件可比口径的已登记输入；本店价缺失或分层未知时留空。
+  sources: [competitor_bar_price, ctrip_self_price, posted_price, hotel_config]
   edge_cases:
   - 缺少必要输入时留空。真实零值保留。
+  - 高阶/低阶列表为空时对应价差留空并标注 no_competitor_in_tier
 - id: quote_change_rate
   name: 单条报价变动比例
   status: draft
@@ -214,19 +221,6 @@
   sources: []
   edge_cases:
   - 缺少必要输入时留空。分母为零或非正数时留空并给原因。
-- id: room_balance
-  name: 账面房量差
-  status: draft
-  definition: 所选口径房量 − 已占房量
-  unit: rooms
-  grain:
-  - hotel
-  - stay_unit
-  inputs: [room_type, inventory_snapshot]
-  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
-  sources: [room_forecast, room_configuration]
-  edge_cases:
-  - 缺少必要输入时留空。真实零值保留。
 - id: band_task_gap
   name: 价格带任务缺口
   status: draft
@@ -243,49 +237,49 @@
 - id: budget_attainment
   name: 预算完成率
   status: draft
-  definition: 实际客房收入 ÷ 同期同口径预算
+  definition: 实际客房收入 ÷ 同期同口径预算；月度预算取 predict_budget_data 整月口径。
   unit: ratio
   grain:
   - hotel
   inputs: [sales_target, stay_unit]
-  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
-  sources: []
+  as_of_rule: 月度预算整月，实际按当前已发生日期。
+  sources: [static_daily, predict_budget]
   edge_cases:
   - 缺少必要输入时留空。分母为零或非正数时留空并给原因。
 - id: occupancy_rate
   name: 入住率
   status: draft
-  definition: 售出间夜 ÷ 可售间夜
+  definition: 售出间夜 ÷ 可售间夜。实际经营取 static_data 已发生日 OCC，月度口径与页面月度概览一致。
   unit: ratio
   grain:
   - hotel
   inputs: [inventory_snapshot, stay_unit]
-  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
-  sources: []
+  as_of_rule: 实际经营取已发生日期；月度混合口径过去日取实际、未来日取预测。
+  sources: [static_daily]
   edge_cases:
   - 缺少必要输入时留空。分母为零或非正数时留空并给原因。
 - id: average_daily_rate
   name: 平均房价
   status: draft
-  definition: 客房收入 ÷ 售出间夜
+  definition: 客房收入 ÷ 售出间夜。实际经营取 static_data 已发生日 ADR，月度口径与页面月度概览一致。
   unit: CNY
   grain:
   - hotel
   inputs: [stay_unit]
-  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
-  sources: []
+  as_of_rule: 实际经营取已发生日期；月度混合口径过去日取实际、未来日取预测。
+  sources: [static_daily]
   edge_cases:
   - 缺少必要输入时留空。分母为零或非正数时留空并给原因。
 - id: revpar
   name: 每间可售房收入
   status: draft
-  definition: 客房收入 ÷ 可售间夜
+  definition: 客房收入 ÷ 可售间夜。实际经营取 static_data 已发生日 RevPAR。
   unit: CNY
   grain:
   - hotel
   inputs: [inventory_snapshot, stay_unit]
-  as_of_rule: 使用同一口径及适用时段的已登记输入。样本保留页面观察背景，首次可见时间待核。
-  sources: []
+  as_of_rule: 实际经营取已发生日期；月度混合口径过去日取实际、未来日取预测。
+  sources: [static_daily]
   edge_cases:
   - 缺少必要输入时留空。分母为零或非正数时留空并给原因。
 
@@ -331,20 +325,509 @@
 
 - id: model_forecast_rooms
   name: 日历模型预测
-  definition: 同日留存的唯一全店模型预测原值。
+  definition: >-
+    取自 public.prediction_output 的 predicted_room_occupied：按 capture_date 分组取不晚于查询锚点日的最近批次；
+    全店总量取最近含 _HOTEL_TOTAL_ 的批次，线上/线下/团队三市场取最近含分市场行的批次，两组可能来自不同批次
+    （分别返回 total_capture_date 与 segment_capture_date）。与实证预测并列，不互相替代。
   unit: rooms
   grain: [hotel, stay_unit]
   inputs: [forecast_snapshot]
   sources: [stay_model]
-  as_of_rule: 留存档对账，首次可见时间待核。
+  as_of_rule: 取不晚于查询锚点日的最近留存批次；留存档对账，首次可见时间待核。
   edge_cases: [缺行、重复或样本不足时留空]
 
 - id: empirical_forecast_rooms
   name: 实证预测
-  definition: 同日留存的唯一全店实证预测原值。
+  definition: >-
+    取自 public.prediction_empirical_output 的 empirical_rooms：抽取规则同日历模型预测（最近批次、不晚于锚点日、
+    总量与三市场可来自不同批次）。与模型预测的关系：定价主口径优先实证预测（三市场齐全且与模型总量偏差不超过总房量 15%），
+    否则用三市场齐全的模型预测；仅一方齐全时用齐全者。
   unit: rooms
   grain: [hotel, stay_unit]
   inputs: [forecast_snapshot]
   sources: [stay_empirical]
-  as_of_rule: 留存档对账，首次可见时间待核。
+  as_of_rule: 取不晚于查询锚点日的最近留存批次；留存档对账，首次可见时间待核。
   edge_cases: [缺行、重复或样本不足时留空]
+
+# 0.8.0 静态经营、月度概览与去年同期。
+- id: actual_room_revenue
+  name: 实际客房收入
+  status: draft
+  definition: 已发生日期 static_data 的客房收入 room_revenue，全店行取 _HOTEL_TOTAL_，按日期取最新一行。
+  unit: CNY
+  grain: [hotel, operating_actual]
+  inputs: [operating_actual]
+  as_of_rule: 查询已发生日期，读取当前留存静态数据；字段为空时返回缺项。
+  sources: [static_daily]
+  edge_cases: [无该日行返回缺项, room_revenue 为空返回 operating_field_missing 不留零]
+- id: actual_total_revenue
+  name: 实际总收入
+  status: draft
+  definition: static_data 的 total_revenue（客服房+餐饮等总收入），字段未填返回缺项。
+  unit: CNY
+  grain: [hotel, operating_actual]
+  inputs: [operating_actual]
+  as_of_rule: 同实际客房收入。
+  sources: [static_daily]
+  edge_cases: [字段为空返回 operating_field_missing]
+- id: actual_meal_revenue
+  name: 实际餐饮收入
+  status: draft
+  definition: static_data 的 meal_revenue，字段未填返回缺项。
+  unit: CNY
+  grain: [hotel, operating_actual]
+  inputs: [operating_actual]
+  as_of_rule: 同实际客房收入。
+  sources: [static_daily]
+  edge_cases: [字段为空返回 operating_field_missing]
+- id: actual_room_occupied
+  name: 实际售出房量
+  status: draft
+  definition: static_data 的 room_occupied（间夜数），全店行为 _HOTEL_TOTAL_。
+  unit: rooms
+  grain: [hotel, operating_actual]
+  inputs: [operating_actual]
+  as_of_rule: 同实际客房收入。
+  sources: [static_daily]
+  edge_cases: [字段为空返回缺项]
+- id: actual_available_rooms
+  name: 实际可售房量
+  status: draft
+  definition: static_data 的 available_rooms，源表未填返回缺项。
+  unit: rooms
+  grain: [hotel, operating_actual]
+  inputs: [operating_actual]
+  as_of_rule: 同实际客房收入。
+  sources: [static_daily]
+  edge_cases: [字段为空返回 operating_field_missing]
+- id: actual_occ
+  name: 实际入住率
+  status: draft
+  definition: static_data 的 OCC。
+  unit: ratio
+  grain: [hotel, operating_actual]
+  inputs: [operating_actual]
+  as_of_rule: 同实际客房收入。
+  sources: [static_daily]
+  edge_cases: [字段为空返回缺项]
+- id: actual_adr
+  name: 实际平均房价
+  status: draft
+  definition: static_data 的 ADR。
+  unit: CNY
+  grain: [hotel, operating_actual]
+  inputs: [operating_actual]
+  as_of_rule: 同实际客房收入。
+  sources: [static_daily]
+  edge_cases: [字段为空返回缺项]
+- id: actual_revpar
+  name: 实际每间可售房收入
+  status: draft
+  definition: static_data 的 RevPAR。
+  unit: CNY
+  grain: [hotel, operating_actual]
+  inputs: [operating_actual]
+  as_of_rule: 同实际客房收入。
+  sources: [static_daily]
+  edge_cases: [字段为空返回缺项]
+- id: monthly_room_revenue
+  name: 月度客房收入
+  status: draft
+  definition: 页面月度概览口径的月客房收入：过去/整月取 static_data 汇总，当月未来日取最新模型预测收入；预算整月取 predict_budget_data。
+  unit: CNY
+  grain: [hotel, monthly_overview]
+  inputs: [monthly_overview]
+  as_of_rule: 当月按最新已发生日切分实际与预测，历史月取整月实际。
+  sources: [static_daily, stay_model, predict_budget]
+  edge_cases: [缺字段留空, 预算缺失不按零]
+- id: monthly_adr
+  name: 月度平均房价
+  status: draft
+  definition: 月客房收入 ÷ 月售出间夜，口径同页面月度概览。
+  unit: CNY
+  grain: [hotel, monthly_overview]
+  inputs: [monthly_overview]
+  as_of_rule: 同月度客房收入。
+  sources: [static_daily, stay_model]
+  edge_cases: [分母为零或非正留空]
+- id: monthly_occ
+  name: 月度入住率
+  status: draft
+  definition: 月售出间夜 ÷ (当月天数 × 配置房量)，口径同页面月度概览。
+  unit: ratio
+  grain: [hotel, monthly_overview]
+  inputs: [monthly_overview]
+  as_of_rule: 同月度客房收入。
+  sources: [static_daily, stay_model]
+  edge_cases: [房量或间夜缺失留空]
+- id: monthly_revpar
+  name: 月度每间可售房收入
+  status: draft
+  definition: 月客房收入 ÷ (当月天数 × 配置房量)，口径同页面月度概览。
+  unit: CNY
+  grain: [hotel, monthly_overview]
+  inputs: [monthly_overview]
+  as_of_rule: 同月度客房收入。
+  sources: [static_daily, stay_model]
+  edge_cases: [房量缺失留空]
+- id: monthly_budget_revenue
+  name: 月度预算客房收入
+  status: draft
+  definition: predict_budget_data 该自然月预算客房收入合计。
+  unit: CNY
+  grain: [hotel, monthly_overview]
+  inputs: [monthly_overview]
+  as_of_rule: 整月预算，不按当日截断。
+  sources: [predict_budget]
+  edge_cases: [无预算行返回 monthly_budget_missing]
+- id: monthly_forecast_revenue
+  name: 月度预测客房收入
+  status: draft
+  definition: 混合预测口径的月客房收入：过去日取实际、今日及未来取每个抵达日最新模型预测。
+  unit: CNY
+  grain: [hotel, monthly_overview]
+  inputs: [monthly_overview]
+  as_of_rule: 预测取 capture_date 不晚于查询日的最新批次。
+  sources: [static_daily, stay_model]
+  edge_cases: [缺少预测行的日期不计入并标注]
+- id: monthly_mixed_otb_rooms
+  name: 月度混合在手间夜
+  status: draft
+  definition: 页面混合在手口径的月间夜：过去日取实际售出(扣自用/免房)，未来日取最新动态 OTB(扣免房/自用)。
+  unit: rooms
+  grain: [hotel, monthly_overview]
+  inputs: [monthly_overview]
+  as_of_rule: 动态在手取 capture_date 不晚于切分日的最新记录。
+  sources: [static_daily, daily_pace, reservations]
+  edge_cases: [自用房扣减为负时截为0, 缺动态行留空]
+- id: last_year_room_revenue
+  name: 去年同期客房收入
+  status: draft
+  definition: 按去年同期对齐日期读取去年 static_data 客房收入，返回对齐日期与匹配方法。
+  unit: CNY
+  grain: [hotel, stay_unit]
+  inputs: [operating_actual, stay_unit]
+  as_of_rule: 优先 historical_date_matching years_back=1，未命中回退 ISO 同周同星期。
+  sources: [static_daily, holiday_matching]
+  edge_cases: [去年无数据返回 last_year_data_missing]
+- id: last_year_adr
+  name: 去年同期平均房价
+  status: draft
+  definition: 按去年同期对齐日期读取去年 static_data ADR。
+  unit: CNY
+  grain: [hotel, stay_unit]
+  inputs: [operating_actual, stay_unit]
+  as_of_rule: 同去年同期客房收入。
+  sources: [static_daily, holiday_matching]
+  edge_cases: [去年无数据返回缺项]
+- id: last_year_occ
+  name: 去年同期入住率
+  status: draft
+  definition: 按去年同期对齐日期读取去年 static_data OCC。
+  unit: ratio
+  grain: [hotel, stay_unit]
+  inputs: [operating_actual, stay_unit]
+  as_of_rule: 同去年同期客房收入。
+  sources: [static_daily, holiday_matching]
+  edge_cases: [去年无数据返回缺项]
+
+# 0.8.0 OTA 挂牌价（本店与竞对）。
+- id: own_ota_listing_price
+  name: 本店OTA挂牌价
+  status: draft
+  definition: 按酒店执行取价平台读取本店挂牌价。携程走 etl.pricing 最新 capture_date≤查询时点 的 ctrip_price（-1=关房），美团/飞猪等走 platform_price role=self 最新采集批次（优先 room_type='all'，否则正价房型均价）；返回对应划线价、抓取时间与证据。
+  unit: CNY
+  grain: [hotel, stay_unit]
+  inputs: [price_observation]
+  as_of_rule: 携程按无时区北京时间 capture_date 截断到查询时点前；窄表按 captured_at 截断到查询时点前，取最新有效批次。
+  sources: [ctrip_self_price, posted_price, hotel_config]
+  edge_cases: [关房返回 listing_closed 且价格留空, 平台无数据返回 platform_price_missing, 数据陈旧返回 listing_stale, 平台配置仅有当前快照]
+- id: competitor_ota_listing_price
+  name: 竞对OTA挂牌价
+  status: draft
+  definition: 与页面竞对价同口径：etl.compet_hotel_pricing 经有效竞对关系与竞对名称表，取不晚于截止日的最近采集日、按单个竞对求正价均值；按 tiered_anchor_config（无配置时按竞对最近价与本店 BAR 价（基础房型最低公开价）比较自动分层：高于本店价为高阶、低于本店价为低阶）标注当前分层。
+  unit: CNY
+  grain: [hotel, stay_unit]
+  inputs: [price_observation, competes_with]
+  as_of_rule: 取目标日不晚于截止日的最新采集批次；分层与竞对关系仅有当前配置。
+  sources: [competitor_bar_price, posted_price, hotel_competitor_relation, competitor_directory, tier_config, hotel_config]
+  edge_cases: [无正价记录返回 platform_price_missing, 分层名单缺失时自动分层或 unassigned, 关房/无有效价单列, 本店价缺失无法自动分层时返回 tier_source 原因, 基础房型无法逐房型区分时返回 bar_source_unverified]
+- id: bar_price
+  name: BAR价（基础房型最低公开价）
+  status: draft
+  definition: 酒店基础房型在指定平台公开的最低房价，作为竞对自动分层和价差比较的本店基准；源表只能提供全店或酒店级最低公开价时返回该最低价并标注 bar_source_unverified。
+  unit: CNY
+  grain: [hotel, stay_unit]
+  inputs: [price_observation, room_type]
+  as_of_rule: 取不晚于查询时点的最新有效挂牌批次；关房 price=-1 或接近0的无效价不计入。
+  sources: [posted_price, ctrip_self_price, hotel_config, room_configuration]
+  edge_cases:
+    - 关房(-1/<=0)不计入最低价计算
+    - 基础房型无法从源表识别时返回全店最低公开价并带 bar_source_unverified
+    - 无有效正价时返回 platform_price_missing
+- id: competitor_price_change
+  name: 竞争酒店公开市场价格变化
+  status: draft
+  definition: 同一竞对最近两个有效采集批次间的公开价格变化（最新价 − 上一批价，可附变化率），作为需求强弱输入的竞争酒店公开市场价格变化。
+  unit: CNY
+  grain: [hotel, stay_unit]
+  inputs: [price_observation, competes_with]
+  as_of_rule: 取不晚于查询时点的最近两个有效采集批次，缺上一批或关房时不计算变化。
+  sources: [competitor_bar_price, posted_price, hotel_competitor_relation]
+  edge_cases:
+    - 缺上一批采集或任一价为关房时变化留空并标注原因
+    - 变化率分母非正时留空
+- id: predicted_occupancy_rate
+  name: 预测入住率
+  status: draft
+  definition: 主口径预测入住售房数（模型或齐全实证预测）÷ 可售房间数；可售房间数=满房目标房量扣最新 HSE 自用/免房，最小为 1。用于说明定价决策的预测入住率输入，非实际入住率。
+  unit: ratio
+  grain: [hotel, stay_unit]
+  inputs: [forecast_snapshot, hotel]
+  as_of_rule: 取查询锚点日前已可见的预测批次；主口径按实证优先且与模型偏差阈值规则决定。
+  sources: [stay_model, stay_empirical, walkin_limits, hotel_config, daily_pace]
+  edge_cases:
+    - 预测缺失或可售房间数缺失/非正时留空并标注原因
+    - 门店限价与线下抑制配置不参与分母口径
+- id: pricing_ota_price
+  name: 定价经营结果-OTA价格
+  status: draft
+  definition: 观测日本店 OTA 公开价（挂牌/执行观测价），与线上散客进单数共同构成定价经营结果；不能证明实际生效时标注 execution_unverified。
+  unit: CNY
+  grain: [hotel, stay_unit]
+  inputs: [price_observation]
+  as_of_rule: 取观测日不晚于查询时点的最新有效挂牌价，关房不计入价格。
+  sources: [posted_price, ctrip_self_price, hotel_config]
+  edge_cases:
+    - 仅有挂牌/建议/指令而无生效证据时带 execution_unverified
+    - 关房或无数据时价格留空并标注 listing_closed 或 platform_price_missing
+- id: pricing_online_transient_pickup
+  name: 定价经营结果-线上散客进单数
+  status: draft
+  definition: 观测日线上散客在手较上一采集批次的净进单，与观测日 OTA 价格共同构成定价经营结果，是观测结果而非预测。
+  unit: rooms
+  grain: [hotel, stay_unit]
+  inputs: [online_otb, otb_snapshot]
+  as_of_rule: 取同一抵达日最近两个采集批次的线上市场在手差额；缺上一批或市场不完整时留空。
+  sources: [daily_pace, segment_tree, otb_hourly]
+  edge_cases:
+    - 缺上一批次或市场映射缺失时留空不推断
+    - 可为负数，负值保留原值
+- id: team_order_reserved_rooms
+  name: 团队订单预订房量
+  status: draft
+  definition: 团队询价/订单记录中的预订房间数量（public.inquiry.room_count）；询价报告中的置换房量/替换成本是派生计算，不是独立节点，源表未提供预订房型字段时留空标注不推断。
+  unit: rooms
+  grain: [hotel, team_order]
+  inputs: [team_order]
+  as_of_rule: 读取当前团队询价与订单记录，状态以 status 字段为准。
+  sources: [team_inquiry]
+  edge_cases:
+    - 源表未提供预订房型字段时返回 team_order_room_type_missing，不按房量或价格反推
+    - 询价报告解析失败时保留原始文本并标注缺项
+
+# 0.8.0 满房概率与线上任务。
+- id: full_house_target_rooms
+  name: 满房目标房量
+  status: draft
+  definition: threshold_table.full_house_rooms（大于0时），否则回退酒店配置总房量；门店限价、线下抑制配置与繁忙日阈值不参与满房目标计算。
+  unit: rooms
+  grain: [hotel]
+  inputs: [hotel]
+  as_of_rule: 读取当前登记配置，仅用于当前估算。
+  sources: [walkin_limits, hotel_config]
+  edge_cases: [两者皆空返回缺项, 门店限价/线下抑制参数与满房目标无关]
+- id: fillup_sellable_rooms
+  name: 满房口径可售房量
+  status: draft
+  definition: 满房目标房量减去最新 HSE 自用/免房在手，最小值截为 1；门店限价/线下抑制配置不参与扣减。
+  unit: rooms
+  grain: [hotel]
+  inputs: [hotel, otb_snapshot]
+  as_of_rule: 当前在手快照与当前配置。
+  sources: [walkin_limits, daily_pace]
+  edge_cases: [缺 HSE 行按不扣减处理并保留证据]
+- id: similar_day_online_pickup_mean
+  name: 相似日线上进单均值
+  status: draft
+  definition: 同提前期、在手区间(±10/20/30%)内历史相似日线上散客从同提前期到最终在手的进单均值，排除进单为0的退化样本，至少2个样本。
+  unit: rooms
+  grain: [hotel, stay_unit]
+  inputs: [otb_snapshot, market_segment]
+  as_of_rule: 仅用锚点日期前的历史日留存，市场归属用当前门店树并标注。
+  sources: [otb_hourly, segment_tree]
+  edge_cases: [样本不足返回 similar_day_samples_insufficient]
+- id: similar_day_total_pickup_mean
+  name: 相似日全店进单均值
+  status: draft
+  definition: 同筛选条件历史相似日的全店在手进单均值，用于旧版全店剩余口径对账。
+  unit: rooms
+  grain: [hotel, stay_unit]
+  inputs: [otb_snapshot]
+  as_of_rule: 同相似日线上进单均值。
+  sources: [otb_hourly]
+  edge_cases: [样本不足返回 similar_day_samples_insufficient]
+- id: fillup_probability
+  name: 满房概率
+  status: draft
+  definition: 启发式参考概率：线上任务为0时=1，否则 clamp(相似日线上进单均值 ÷ 线上剩余任务, 0, 1)。主口径优先最新实证预测（分市场齐全且总量与模型偏差≤总房量15pp），否则用模型预测；同时返回模型/实证/旧口径三个概率与全部推导。门店限价与线下抑制配置与线上任务、满房概率计算无关联。
+  unit: ratio
+  grain: [hotel, stay_unit]
+  inputs: [online_target_rooms, online_remaining_rooms, similar_day_online_pickup_mean]
+  as_of_rule: 取查询锚点日前已可见的在手、预测与相似日。
+  sources: [walkin_limits, stay_model, stay_empirical, otb_hourly, segment_tree]
+  edge_cases: [分母非正或任务缺失留空, 必带 heuristic_probability 标志, 门店限价/线下抑制配置不参与计算]
+- id: fillup_probability_legacy
+  name: 满房概率旧版参考
+  status: draft
+  definition: 旧版口径：clamp(相似日全店进单均值 ÷ max(可售−全店在手,0), 0, 1)，仅用于对账。
+  unit: ratio
+  grain: [hotel, stay_unit]
+  inputs: [hotel_otb, similar_day_total_pickup_mean]
+  as_of_rule: 同满房概率。
+  sources: [walkin_limits, daily_pace, otb_hourly]
+  edge_cases: [剩余为0时旧口径不可计算留空, 缺输入留空]
+
+# 0.8.0 收益时刻。
+- id: revenue_moment_full_house_value
+  name: 满房溢价时刻价值
+  status: draft
+  definition: 涨价方向收益时刻行（rev_moment.moment_type=raise，对应满房溢价 FULL_HOUSE）的结算金额，按价值池(realized/opportunity)与算法(M1-M6/UNI)解释；未结算时留空。
+  unit: CNY
+  grain: [hotel, revenue_moment]
+  inputs: [revenue_moment]
+  as_of_rule: 读取最近一次幂等结算结果中 moment_type=raise 的行，返回 settled_at 与算法。
+  sources: [rev_moment]
+  edge_cases: [未结算返回 moment_value_unset, 无满房溢价行返回空, 负值按归零规则保留原值]
+- id: revenue_moment_low_price_gain_value
+  name: 低价多收时刻价值
+  status: draft
+  definition: 降价方向收益时刻行（rev_moment.moment_type=cut，对应低价多收 LOW_PRICE_GAIN）的结算金额，按价值池(realized/opportunity)与算法(M1-M6/UNI)解释；未结算时留空。与信号公式口径的 low_price_gain 是不同节点。
+  unit: CNY
+  grain: [hotel, revenue_moment]
+  inputs: [revenue_moment]
+  as_of_rule: 读取最近一次幂等结算结果中 moment_type=cut 的行，返回 settled_at 与算法。
+  sources: [rev_moment]
+  edge_cases: [未结算返回 moment_value_unset, 无低价多收行返回空, 负值按归零规则保留原值]
+- id: revenue_moment_realized
+  name: 收益时刻已实现价值
+  status: draft
+  definition: 已实现资金池：链上已执行决策或终局与 AI 最后建议一致时的增量房费收入，客户自主改价不归因 AI。
+  unit: CNY
+  grain: [hotel, revenue_moment]
+  inputs: [revenue_moment]
+  as_of_rule: 同收益时刻价值口径。
+  sources: [rev_moment]
+  edge_cases: [无已实现结算行留空]
+- id: revenue_moment_opportunity
+  name: 收益时刻机会成本
+  status: draft
+  definition: 机会成本资金池：AI 最后立场未获采纳时的机会损失（涨价未采纳按实际入住阈值，降价未采纳只记空置房数），可能无金额。
+  unit: CNY
+  grain: [hotel, revenue_moment]
+  inputs: [revenue_moment]
+  as_of_rule: 同收益时刻价值口径。
+  sources: [rev_moment]
+  edge_cases: [算法未支持金额时留空并返回空置房数]
+- id: revenue_moment_anchor_price
+  name: 收益时刻锚价
+  status: draft
+  definition: 首次打标时刻的 OTA 挂牌价（含人工标记回锚），不是决策价或抵达日价。
+  unit: CNY
+  grain: [hotel, revenue_moment]
+  inputs: [moment_marker, price_observation]
+  as_of_rule: 取 marker 首次打标时点 OTA 来源挂牌。
+  sources: [revenue_marker, posted_price]
+  edge_cases: [缺锚价保留空值并标注来源]
+- id: revenue_moment_daily_value
+  name: 收益时刻日归因价值
+  status: draft
+  definition: 按日台账：价差(当日 OTA 挂牌−锚价) × 当日线上散客增量进单。
+  unit: CNY
+  grain: [hotel, revenue_moment]
+  inputs: [revenue_moment, moment_marker]
+  as_of_rule: 按 marker 对应日读取 revenue_moment_daily_ledger。
+  sources: [revenue_ledger, revenue_marker]
+  edge_cases: [台账缺失留空, 数据质量标记原样返回]
+- id: revenue_signal_count
+  name: 收益信号数量
+  status: draft
+  definition: 指定抵达日已发布且未被软覆盖剔除的收益信号条数。
+  unit: count
+  grain: [hotel, stay_unit]
+  inputs: [revenue_signal]
+  as_of_rule: 读取当前留存并按 review_status 与 revenue_moment_signal_override 过滤。
+  sources: [rev_signal, moment_override]
+  edge_cases: [无信号返回0并标注无数据]
+- id: revenue_marker_count
+  name: 收益时刻标记数量
+  status: draft
+  definition: 指定抵达日 ACTIVE 状态的满房溢价/低价多收标记条数。
+  unit: count
+  grain: [hotel, stay_unit]
+  inputs: [moment_marker]
+  as_of_rule: 读取当前留存，CANCELLED 不计入。
+  sources: [revenue_marker]
+  edge_cases: [无标记返回0并标注无数据]
+
+# 0.8.0 平台流量。
+- id: traffic_exposure
+  name: 平台曝光量
+  status: draft
+  definition: platform_traffic 中 metric=exposure 的数值原值，非数值保留文本。
+  unit: count
+  grain: [hotel, traffic_observation]
+  inputs: [traffic_observation]
+  as_of_rule: 按目标日期与抓取时间取最新一行；缺采集返回 no_traffic_data。
+  sources: [traffic]
+  edge_cases: [未采集返回缺项标志, 排名或分式保留原文]
+- id: traffic_detail_views
+  name: 平台详情访问量
+  status: draft
+  definition: platform_traffic 中 metric=view 的数值原值。
+  unit: count
+  grain: [hotel, traffic_observation]
+  inputs: [traffic_observation]
+  as_of_rule: 同平台曝光量。
+  sources: [traffic]
+  edge_cases: [同平台曝光量]
+- id: traffic_payment_orders
+  name: 平台支付订单数
+  status: draft
+  definition: platform_traffic 中 metric=payment_orders 的数值原值。
+  unit: count
+  grain: [hotel, traffic_observation]
+  inputs: [traffic_observation]
+  as_of_rule: 同平台曝光量。
+  sources: [traffic]
+  edge_cases: [同平台曝光量]
+- id: traffic_conversion_rate
+  name: 平台转化率
+  status: draft
+  definition: platform_traffic 中 metric=conversion_rate 的数值原值。
+  unit: ratio
+  grain: [hotel, traffic_observation]
+  inputs: [traffic_observation]
+  as_of_rule: 同平台曝光量。
+  sources: [traffic]
+  edge_cases: [同平台曝光量]
+- id: traffic_avg_price
+  name: 平台平均价格
+  status: draft
+  definition: platform_traffic 中 metric=avg_price 的数值原值。
+  unit: CNY
+  grain: [hotel, traffic_observation]
+  inputs: [traffic_observation]
+  as_of_rule: 同平台曝光量。
+  sources: [traffic]
+  edge_cases: [同平台曝光量]
+- id: traffic_exposure_rank
+  name: 平台曝光排名
+  status: draft
+  definition: platform_traffic 中 metric=exposure_rank 的分式排名原值（如 6/6），保留文本。
+  unit: rank
+  grain: [hotel, traffic_observation]
+  inputs: [traffic_observation]
+  as_of_rule: 同平台曝光量。
+  sources: [traffic]
+  edge_cases: [空字符串返回缺项标志]

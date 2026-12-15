@@ -8,25 +8,6 @@
   attributes:
     tier: high（高阶）或 low（低阶）
 
-- id: comparable_to
-  name: 可比产品
-  definition: 竞对的某个产品与本店的公开价产品可比，经理登记同档产品对应；查询时再核对房型档次、渠道、餐食、退改、含税和入住人数。
-  from: rate_product
-  to: rate_product
-  temporal: true
-
-- id: offers
-  name: 酒店提供产品
-  definition: 产品属于哪家酒店。
-  from: hotel
-  to: rate_product
-
-- id: observes
-  name: 报价属于产品
-  definition: 一条报价观测对应一个产品和一个抵达日。
-  from: quote_observation
-  to: rate_product
-
 - id: snapshot_of
   name: 在手属于经营单元
   definition: 一条在手快照对应一个抵达日经营单元。
@@ -87,20 +68,172 @@
   to: hotel
   definition: 政策适用于指定酒店，映射缺失时保留源范围。
 
-- id: product_channel
-  name: 房价产品通过指定渠道销售
-  from: rate_product
-  to: channel
-  definition: 房价产品通过指定渠道销售，映射缺失时保留源范围。
+- id: segment_in_group
+  name: 细分市场归属细分市场组
+  from: market_segment
+  to: market_group
+  definition: 末级细分市场经门店树 parent_code 逐级归属到细分市场组。
+  attributes:
+    parent_code: 父节点代码
 
-- id: product_room
-  name: 房价产品对应房型
-  from: rate_product
+- id: actual_stay
+  name: 日经营实际对应抵达日
+  from: operating_actual
+  to: stay_unit
+  definition: 日经营实际按日期对应抵达日经营单元。
+
+- id: actual_hotel
+  name: 日经营实际属于酒店
+  from: operating_actual
+  to: hotel
+  definition: 日经营实际属于指定酒店，全店汇总行为 _HOTEL_TOTAL_。
+
+- id: monthly_hotel
+  name: 月度概览属于酒店
+  from: monthly_overview
+  to: hotel
+  definition: 月度概览按酒店和自然月汇总。
+
+- id: moment_stay
+  name: 收益时刻对应抵达日
+  from: revenue_moment
+  to: stay_unit
+  definition: 收益时刻按抵达日归集，可含链上点、终局点和最终立场多行。
+
+- id: signal_stay
+  name: 收益信号对应抵达日
+  from: revenue_signal
+  to: stay_unit
+  definition: 收益信号按目标日期对应抵达日。
+
+- id: marker_stay
+  name: 收益时刻标记对应抵达日
+  from: moment_marker
+  to: stay_unit
+  definition: 收益时刻标记按抵达日归集。
+
+- id: traffic_hotel
+  name: 流量属于酒店
+  from: traffic_observation
+  to: hotel
+  definition: 平台流量观测属于指定酒店。
+
+- id: traffic_stay
+  name: 流量对应抵达日
+  from: traffic_observation
+  to: stay_unit
+  definition: 带目标日期的流量观测对应抵达日。
+
+- id: team_order_hotel
+  name: 团队订单属于酒店
+  from: team_order
+  to: hotel
+  definition: 团队询价/订单属于指定酒店。
+
+- id: team_order_stay
+  name: 团队订单对应抵达日
+  from: team_order
+  to: stay_unit
+  definition: 团队订单按入住日期对应抵达日；多晚订单按住宿夜拆开。
+
+- id: team_order_room_type
+  name: 团队订单预订房型
+  from: team_order
   to: room_type
-  definition: 房价产品对应房型，映射缺失时保留源范围。
+  definition: 团队订单关联预订房型；源表未提供房型字段时留空并标注，不按房量或价格反推。
 
-- id: price_product
-  name: 本店价格依产品条款核对归属
+- id: hotel_stay
+  name: 酒店抵达日经营单元
+  definition: 每家酒店按抵达日形成经营单元（hotel_id + stay_date）。
+  from: hotel
+  to: stay_unit
+
+- id: decision_hotel
+  name: 定价决策属于酒店
+  definition: 定价决策记录含 hotel_id，属于指定酒店。
+  from: decision
+  to: hotel
+
+- id: decision_stay
+  name: 定价决策对应抵达日
+  definition: 定价决策的目标日期（target_date）对应抵达日经营单元。
+  from: decision
+  to: stay_unit
+
+- id: moment_hotel
+  name: 收益时刻属于酒店
+  definition: 收益时刻行含 hotel_id，属于指定酒店。
+  from: revenue_moment
+  to: hotel
+
+- id: signal_hotel
+  name: 收益信号属于酒店
+  definition: 收益信号含 hotel_id，属于指定酒店。
+  from: revenue_signal
+  to: hotel
+
+- id: marker_hotel
+  name: 收益时刻标记属于酒店
+  definition: 收益时刻标记含 hotel_id，属于指定酒店。
+  from: moment_marker
+  to: hotel
+
+- id: moment_decision
+  name: 收益时刻源自定价决策
+  definition: 收益时刻行 source_table=sys_sugg_price 且 source_id 对应旧定价决策记录（decision），用于回链决策输入与建议价。
+  from: revenue_moment
+  to: decision
+
+- id: moment_signal
+  name: 收益时刻结算读取收益信号
+  definition: 收益时刻结算按同一抵达日读取已发布收益信号标签链，判定满房溢价（raise）或低价多收（cut）方向。
+  from: revenue_moment
+  to: revenue_signal
+
+- id: marker_signal
+  name: 人工标记兜底收益信号
+  definition: 人工打标（FULL_HOUSE/LOW_PRICE_GAIN）按同一抵达日在无已发布收益信号时作为兜底打标来源，与 full_house_premium/low_price_volume 对齐；软覆盖只剔信号侧。
+  from: moment_marker
+  to: revenue_signal
+
+- id: price_observation_hotel
+  name: 本店价格观测属于酒店
+  definition: 本店价格观测含 hotel_id，属于指定酒店。
   from: price_observation
-  to: rate_product
-  definition: 本店价格依产品条款核对归属，映射缺失时保留源范围。
+  to: hotel
+
+- id: price_observation_stay
+  name: 本店价格观测对应抵达日
+  definition: 本店价格观测按目标日期对应抵达日经营单元。
+  from: price_observation
+  to: stay_unit
+
+- id: price_observation_channel
+  name: 本店价格观测按渠道取证
+  definition: 本店价格观测区分执行取价平台或采集来源（如携程/美团/飞猪），对应销售渠道。
+  from: price_observation
+  to: channel
+
+- id: quote_hotel
+  name: 报价观测所属产品属于酒店
+  definition: 报价观测经 product_id 关联房价产品（rate_product.hotel_id）归属指定酒店。
+  from: quote_observation
+  to: hotel
+
+- id: quote_stay
+  name: 报价观测对应抵达日
+  definition: 报价观测按 stay_date 与所属产品酒店对应抵达日经营单元。
+  from: quote_observation
+  to: stay_unit
+
+- id: quote_channel
+  name: 报价观测对应产品渠道
+  definition: 报价观测的产品条款含渠道（rate_product.channel），对应销售渠道。
+  from: quote_observation
+  to: channel
+
+- id: traffic_channel
+  name: 平台流量按渠道抓取
+  definition: 平台流量观测含 platform 字段，按平台/渠道归集。
+  from: traffic_observation
+  to: channel

@@ -12,18 +12,6 @@
   definition: 一家酒店的一个住宿夜。多晚订单按住宿夜拆开计算。
   key: [hotel_id, stay_date]
 
-- id: rate_product
-  name: 房价产品
-  definition: 比价的最小单位。房型、渠道、餐食、退改、是否含税、入住人数都相同，才算同一个产品。
-  key: [product_id]
-  attributes:
-    room_type: 房型
-    channel: 渠道
-    meal: 餐食
-    cancel_policy: 退改条件
-    tax_included: 是否含税
-    occupancy: 入住人数
-
 - id: quote_observation
   name: 报价观测
   definition: 某个产品在某个抵达日的一次报价抓取。observed_at 是抓取时间，available_at 是系统里能查到的时间，两者可能不同（报价晚到）。
@@ -49,7 +37,7 @@
 
 - id: decision
   name: 定价决策
-  definition: 一次定价运行的结果，引用当时的数据、本体版本和 Skill 版本。旧建议来自 sys_sugg_price，时间语义和价格字段的执行状态待核。
+  definition: 一次定价运行的输入与结果：触发条件、预测入住率、全店在手(OTB)、细分市场组在手(OTB)、竞对价格差、满房线上散客进单目标数；引用当时的数据、本体版本和 Skill 版本。旧建议来自 sys_sugg_price，时间语义和价格字段的执行状态待核。
   key: [decision_id]
 
 - id: room_type
@@ -58,9 +46,9 @@
   definition: 门店房型代码标识的房量范围，渠道名称需另做映射。
 
 - id: market_segment
-  name: 分市场
+  name: 细分市场
   key: [hotel_id, segment_code]
-  definition: 门店当前启用的市场树节点，末级市场代码决定在手范围。
+  definition: 门店当前启用市场树中的末级节点，通过 market_codes 映射到在手 sub_market 的客源口径。细分市场不是业务口语里的“散客/团队”：线下散客是 Offline_FIT 子树，不等于到店入住的散客(walk-in)。
 
 - id: inventory_snapshot
   name: 库存快照
@@ -91,3 +79,49 @@
   name: 销售渠道
   key: [channel_code]
   definition: 对外销售平台或分销渠道，跨平台报价需要单独核对。
+
+- id: market_group
+  name: 细分市场组
+  key: [hotel_id, segment_code]
+  definition: 市场树中的分组/子树节点（如线上散客 Subtotal_Public、线下散客 Offline_FIT、团队 Group）。组由末级细分市场经 parent_code 逐级汇总，组之间互斥，不能把组名当细分市场代码或在手范围。
+
+- id: operating_actual
+  name: 日经营实际
+  key: [hotel_id, date, sub_market_name]
+  definition: 已发生日期的实际经营汇总（static_data），含售出房量、OCC、ADR、RevPAR、客房收入等；全店行 sub_market_name=_HOTEL_TOTAL_。经营数据查询默认取本实体，不用动态在手或预测替代。
+
+- id: monthly_overview
+  name: 月度经营概览
+  key: [hotel_id, month]
+  definition: 自然月的经营概览口径：整月预算、当月/历史整月实际汇总、当月至今混合预测（过去实际+未来预测）、未来混合在手（动态 OTB 扣免房与自用房）以及去年同期对齐对比。
+
+- id: revenue_moment
+  name: 收益时刻
+  key: [hotel_id, arrival_date, source_id]
+  definition: 一次定价决策的完整生命周期：链上决策点(chain)、已实现终局(chain_realized/terminal)和最终立场(final_position)；事后按已实现(realized)与机会成本(opportunity)两个资金池结算。
+
+- id: revenue_signal
+  name: 收益信号
+  key: [id]
+  definition: AI/规则产出的收益信号，经发布与软覆盖过滤后与人工标记共同构成收益时刻打标来源。
+
+- id: moment_marker
+  name: 收益时刻标记
+  key: [id]
+  definition: 满房溢价(FULL_HOUSE)或低价多收(LOW_PRICE_GAIN)的时刻标记，ACTIVE 参与打标，CANCELLED 被剔除；锚价取首次打标时点的 OTA 挂牌价。
+
+- id: traffic_observation
+  name: 平台流量观测
+  key: [id]
+  definition: OTA 平台曝光、访问、支付、金额与排名等流量指标的一次抓取；value 保留原文本，period 区分近2小时/昨日累计，scope 区分本店/竞争圈。
+
+- id: team_order
+  name: 团队订单
+  key: [inquiry_id]
+  definition: 团队询价与订单记录（public.inquiry）：团队询价数据、预订房间数量、预订房型关联和状态。询价报告中的置换房量/替换成本是派生计算，不是独立节点；源表未提供预订房型字段时留空标注，不推断。
+  attributes:
+    status: 询价/订单状态（initial/tentative/confirmed/contracted/lost/rejected/cancelled）
+    room_count: 预订房间数
+    checkin_time: 入住日期
+    checkout_time: 离店日期
+    inquiry_report: 询价报告，含定价建议与逐日替换房量派生字段

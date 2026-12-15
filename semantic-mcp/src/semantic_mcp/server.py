@@ -24,13 +24,22 @@ from revmoment_ontology import CaptureSlotObservation, Ontology, OtbObservation,
 
 from .audit import CallLog
 from .connection import business_engine, local_database_url
-from .responses import MetricResponse, CaseMetricsResponse, ComparableQuoteResponse, DescribeResponse, EntityResponse, NetPickupResponse, OtbResponse, ScalarResponse, StayEvidenceResponse
+from .pg_audit import PgCallLog, audit_engine
+from .responses import (CaseMetricsResponse, ComparableQuoteResponse, DescribeResponse, EntityResponse,
+                        LastYearResponse, MetricResponse, MonthlyOverviewResponse, NetPickupResponse,
+                        OperatingActualsResponse, OtbResponse, PostedPricesResponse,
+                        PricingDecisionResponse, RevenueMomentsResponse, ScalarResponse,
+                        StayEvidenceResponse, StrategyDashboardResponse, TeamOrdersResponse,
+                        TrafficResponse)
 from .samples import SAMPLE_NOTE, load_sample_engine, load_workbook_case_metrics
 
 INSTRUCTIONS = (
     "先用 list_ontology 查当前服务的指标入口，describe 查依赖和来源。留存档仅供对账。只读酒店收益查询。用 query_otb 查询同档线上与全店在手，并核对历史可见性。"
     "有报价数据源时，用 query_comparable_quotes 核对指定产品、时点和币种的可比竞对报价。"
     "用 describe 查定义，get_entity 查酒店或旧决策。"
+    "PostgreSQL 业务库还可查静态经营实际、月度概览、去年同期、本店/竞对挂牌价与 BAR 价及竞对价格变化、"
+    "AI 策略仪表盘与满房概率推导、定价决策输入与定价经营结果（OTA 价格+线上散客进单数）、"
+    "团队订单（询价数据+预订数量+预订房型关联+状态）、收益时刻全链路（含低价多收口径），以及 OTA 平台流量。"
 )
 
 
@@ -143,6 +152,88 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
                           ontology, engine, hotel_id=hotel_id, stay_date=stay_date, product_id=product_id,
                           as_of=as_of, tier=tier, decision_id=decision_id)
 
+    if domain.supports_operating(engine):
+        @mcp.tool(annotations=annotations)
+        def query_operating_actuals(hotel_id: StrictInt, start_date: str, end_date: str,
+                                    decision_id: str | None = None) -> OperatingActualsResponse:
+            """查询日期区间静态经营实际（static_data 全店汇总）：售出房量、入住率、ADR、RevPAR、客房/餐饮/总收入等，空字段保留缺项。"""
+            return invoke("query_operating_actuals", OperatingActualsResponse, domain.query_operating_actuals,
+                          ontology, engine, hotel_id=hotel_id, start_date=start_date, end_date=end_date,
+                          decision_id=decision_id)
+
+        @mcp.tool(annotations=annotations)
+        def query_monthly_overview(hotel_id: StrictInt, month: str,
+                                   decision_id: str | None = None) -> MonthlyOverviewResponse:
+            """按页面口径查询月度概览（month 为 YYYY-MM）：当月实际/预算/预测/混合在手、上月与去年同月，含收入、OCC、ADR、RevPAR。"""
+            return invoke("query_monthly_overview", MonthlyOverviewResponse, domain.query_monthly_overview,
+                          ontology, engine, hotel_id=hotel_id, month=month, decision_id=decision_id)
+
+        @mcp.tool(annotations=annotations)
+        def query_last_year_same_period(hotel_id: StrictInt, target_date: str | None = None,
+                                        start_date: str | None = None, end_date: str | None = None,
+                                        decision_id: str | None = None) -> LastYearResponse:
+            """查询去年同期对齐日期的静态经营实际（入住率、ADR、RevPAR、收入等）；传 target_date 或 start_date/end_date。"""
+            return invoke("query_last_year_same_period", LastYearResponse, domain.query_last_year_same_period,
+                          ontology, engine, hotel_id=hotel_id, target_date=target_date,
+                          start_date=start_date, end_date=end_date, decision_id=decision_id)
+
+        @mcp.tool(annotations=annotations)
+        def query_posted_prices(hotel_id: StrictInt, stay_date: str, platform: str | None = None,
+                                as_of: str | None = None,
+                                decision_id: str | None = None) -> PostedPricesResponse:
+            """查询指定入住日本店 OTA 挂牌价与竞对挂牌价（页面口径、高阶/低阶分层）；platform 为提示，as_of 为可选截止时点。"""
+            return invoke("query_posted_prices", PostedPricesResponse, domain.query_posted_prices,
+                          ontology, engine, hotel_id=hotel_id, stay_date=stay_date, platform=platform,
+                          as_of=as_of, decision_id=decision_id)
+
+        @mcp.tool(annotations=annotations)
+        def query_strategy_dashboard(hotel_id: StrictInt, stay_date: str, anchor_date: str | None = None,
+                                     decision_id: str | None = None) -> StrategyDashboardResponse:
+            """查询 AI 策略仪表盘：细分市场组在手、容量、相似日样本、模型/实证预测、满房目标与满房概率完整推导。"""
+            return invoke("query_strategy_dashboard", StrategyDashboardResponse, domain.query_strategy_dashboard,
+                          ontology, engine, hotel_id=hotel_id, stay_date=stay_date, anchor_date=anchor_date,
+                          decision_id=decision_id)
+
+        @mcp.tool(annotations=annotations)
+        def query_revenue_moments(hotel_id: StrictInt, arrival_date: str | None = None,
+                                  start_date: str | None = None, end_date: str | None = None,
+                                  decision_id: str | None = None) -> RevenueMomentsResponse:
+            """查询收益时刻数据与运行机制（信号→打标→日归因→结算）：支持单日或区间，含标记、台账、价值汇总与生命周期说明。"""
+            return invoke("query_revenue_moments", RevenueMomentsResponse, domain.query_revenue_moments,
+                          ontology, engine, hotel_id=hotel_id, arrival_date=arrival_date,
+                          start_date=start_date, end_date=end_date, decision_id=decision_id)
+
+        @mcp.tool(annotations=annotations)
+        def query_traffic(hotel_id: StrictInt, target_date: str | None = None, platform: str | None = None,
+                          scope: str | None = None, period: str | None = None, metric: str | None = None,
+                          latest_only: bool = True,
+                          decision_id: str | None = None) -> TrafficResponse:
+            """查询 OTA 平台流量观测：数值/百分比/排名文本原值，按维度过滤，缺采集返回 no_traffic_data。"""
+            return invoke("query_traffic", TrafficResponse, domain.query_traffic, ontology, engine,
+                          hotel_id=hotel_id, target_date=target_date, platform=platform, scope=scope,
+                          period=period, metric=metric, latest_only=latest_only, decision_id=decision_id)
+
+    if domain.supports_pricing_decision(engine):
+        @mcp.tool(annotations=annotations)
+        def query_pricing_decision(hotel_id: StrictInt, stay_date: str, anchor_date: str | None = None,
+                                   decision_id: str | None = None) -> PricingDecisionResponse:
+            """查询定价决策输入与定价经营结果：触发条件、预测入住率、全店/细分市场组在手、竞对价差、满房线上散客进单目标，以及观测日 OTA 价格+线上散客进单数。"""
+            return invoke("query_pricing_decision", PricingDecisionResponse, domain.query_pricing_decision,
+                          ontology, engine, hotel_id=hotel_id, stay_date=stay_date,
+                          anchor_date=anchor_date, decision_id=decision_id)
+
+    if domain.supports_team_orders(engine):
+        @mcp.tool(annotations=annotations)
+        def query_team_orders(hotel_id: StrictInt, start_date: str | None = None,
+                              end_date: str | None = None, status: str | None = None,
+                              inquiry_id: StrictInt | None = None, limit: StrictInt = 100,
+                              decision_id: str | None = None) -> TeamOrdersResponse:
+            """查询团队订单：团队询价数据、预订房间数量、预订房型关联与状态；源表无房型字段时留空标注，置换房量/替换成本是派生计算。"""
+            return invoke("query_team_orders", TeamOrdersResponse, domain.query_team_orders,
+                          ontology, engine, hotel_id=hotel_id, start_date=start_date,
+                          end_date=end_date, status=status, inquiry_id=inquiry_id, limit=limit,
+                          decision_id=decision_id)
+
     if sample_note:
         workbook_cases = load_workbook_case_metrics()
 
@@ -166,13 +257,6 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
         """查询酒店当前配置房量。"""
         return invoke("configured_room_count", ScalarResponse, domain.configured_room_count, ontology, engine,
                       hotel_id=hotel_id, decision_id=decision_id)
-
-    @mcp.tool(annotations=annotations)
-    def breakeven_volume_lift(current_price: float, candidate_price: float,
-                              decision_id: str | None = None) -> ScalarResponse:
-        """按同一币种的两个价格计算降价后保持房费收入所需的销量增幅。"""
-        return invoke("breakeven_volume_lift", ScalarResponse, domain.breakeven_volume_lift, ontology,
-                      current_price=current_price, candidate_price=candidate_price, decision_id=decision_id)
     return mcp
 
 
@@ -213,7 +297,18 @@ def main() -> None:
             parser.error("PostgreSQL 本机服务需监听回环地址")
         engine = business_engine(db_url)
 
-    call_log = CallLog(args.local_config / "semantic-mcp-calls.sqlite3") if args.local_config else None
+    try:
+        if args.local_config:
+            call_log = CallLog(args.local_config / "semantic-mcp-calls.sqlite3")
+        elif os.environ.get("SEMANTIC_AUDIT_DB_URL"):
+            call_log = PgCallLog(
+                audit_engine(make_url(os.environ["SEMANTIC_AUDIT_DB_URL"])),
+                schema=os.environ.get("SEMANTIC_AUDIT_SCHEMA", "audit"),
+            )
+        else:
+            call_log = None
+    except (OSError, ValueError, SQLAlchemyError):
+        parser.error("无法初始化工具调用留痕（--local-config 或 SEMANTIC_AUDIT_DB_URL）")
     sample_note = SAMPLE_NOTE if args.sample else None
     if args.quote_counterexample:
         sample_note += "竞对反例，q6 为 150 USD。"

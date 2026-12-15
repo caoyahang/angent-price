@@ -13,6 +13,13 @@ from .otb import CaptureSlotObservation
 from .quote_source import supports_comparable_quotes
 from .results import DescribeResult, Result
 from .stay_evidence import EvidenceSection, read_sections, supports_stay_evidence
+from .operating import supports_operating
+from .posted_prices import supports_posted_prices
+from .pricing_decision import supports_pricing_decision
+from .strategy import supports_strategy
+from .moments import supports_revenue_moments
+from .team_orders import supports_team_orders
+from .traffic import supports_traffic
 
 Kind = Literal["metric", "entity", "relation", "concept", "influence", "source"]
 # The first section contains the result. Additional sections carry its inputs.
@@ -25,14 +32,66 @@ PROJECTIONS = {
     "transient_otb_pace": ("pace_ratio", "transient_pace", "market_otb"),
     "model_forecast_rooms": ("rooms", "model_prediction"),
     "empirical_forecast_rooms": ("rooms", "empirical_prediction"),
-    "room_balance": ("book_balance", "room_balance"),
+}
+
+
+OPERATING_METRICS = {
+    "actual_room_revenue", "actual_total_revenue", "actual_meal_revenue",
+    "actual_room_occupied", "actual_available_rooms", "actual_occ",
+    "actual_adr", "actual_revpar", "occupancy_rate", "average_daily_rate", "revpar",
+}
+MONTHLY_METRICS = {
+    "monthly_room_revenue", "monthly_adr", "monthly_occ", "monthly_revpar",
+    "monthly_budget_revenue", "monthly_forecast_revenue", "monthly_mixed_otb_rooms",
+    "budget_attainment",
+}
+LAST_YEAR_METRICS = {"last_year_room_revenue", "last_year_adr", "last_year_occ"}
+POSTED_PRICE_METRICS = {
+    "own_ota_listing_price", "competitor_ota_listing_price", "bar_price", "competitor_price_change",
+}
+STRATEGY_METRICS = {
+    "full_house_target_rooms", "fillup_sellable_rooms", "similar_day_online_pickup_mean",
+    "similar_day_total_pickup_mean", "fillup_probability", "fillup_probability_legacy",
+    "forecast_remaining_rooms", "market_forecast_total", "online_remaining_rooms",
+    "online_target_rooms",
+}
+MOMENT_METRICS = {
+    "revenue_moment_full_house_value", "revenue_moment_low_price_gain_value",
+    "revenue_moment_realized", "revenue_moment_opportunity",
+    "revenue_moment_anchor_price", "revenue_moment_daily_value",
+    "revenue_signal_count", "revenue_marker_count", "low_price_gain",
+}
+PRICING_DECISION_METRICS = {
+    "predicted_occupancy_rate", "pricing_ota_price", "pricing_online_transient_pickup",
+    "competitor_price_gap", "price_band_online_pickup_forecast",
+}
+TEAM_ORDER_METRICS = {"team_order_reserved_rooms"}
+TRAFFIC_METRICS = {
+    "traffic_exposure", "traffic_detail_views", "traffic_payment_orders",
+    "traffic_conversion_rate", "traffic_avg_price", "traffic_exposure_rank",
 }
 
 
 def routes(metric_id, engine, sample):
     result = []
-    if metric_id == "breakeven_volume_lift":
-        result.append({"tool": metric_id, "mode": "calculation"})
+    if metric_id in OPERATING_METRICS and supports_operating(engine):
+        result.append({"tool": "query_operating_actuals", "mode": "source"})
+    if metric_id in MONTHLY_METRICS and supports_operating(engine):
+        result.append({"tool": "query_monthly_overview", "mode": "source"})
+    if metric_id in LAST_YEAR_METRICS and supports_operating(engine):
+        result.append({"tool": "query_last_year_same_period", "mode": "source"})
+    if metric_id in POSTED_PRICE_METRICS and supports_posted_prices(engine):
+        result.append({"tool": "query_posted_prices", "mode": "source"})
+    if metric_id in STRATEGY_METRICS and supports_strategy(engine):
+        result.append({"tool": "query_strategy_dashboard", "mode": "source"})
+    if metric_id in MOMENT_METRICS and supports_revenue_moments(engine):
+        result.append({"tool": "query_revenue_moments", "mode": "source"})
+    if metric_id in TRAFFIC_METRICS and supports_traffic(engine):
+        result.append({"tool": "query_traffic", "mode": "source"})
+    if metric_id in PRICING_DECISION_METRICS and supports_pricing_decision(engine):
+        result.append({"tool": "query_pricing_decision", "mode": "source"})
+    if metric_id in TEAM_ORDER_METRICS and supports_team_orders(engine):
+        result.append({"tool": "query_team_orders", "mode": "source"})
     if engine is not None:
         direct = {"online_otb": "query_otb", "hotel_otb": "query_otb",
                   "net_pickup_rooms": "query_net_pickup", "configured_room_count": "configured_room_count"}

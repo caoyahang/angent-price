@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from revmoment_ontology import breakeven_volume_lift, describe, load_ontology
+from revmoment_ontology import describe, load_ontology
 from revmoment_ontology.ontology import Ontology
 
 
@@ -11,8 +11,15 @@ def ontology():
 
 
 def test_ontology_loads_and_references_resolve(ontology):
-    assert ontology.version
-    assert {"hotel", "rate_product", "quote_observation"} <= {e.id for e in ontology.entities}
+    assert ontology.version == "0.9.3"
+    assert {"hotel", "quote_observation", "team_order"} <= {e.id for e in ontology.entities}
+    assert "rate_product" not in {e.id for e in ontology.entities}
+    assert "price_pressure" not in {c.id for c in ontology.concepts}
+    assert {"price_limit", "pricing_operating_result"} <= {c.id for c in ontology.concepts}
+    assert {"low_price_gain", "bar_price", "competitor_price_change",
+            "team_order_reserved_rooms", "predicted_occupancy_rate",
+            "price_band_online_pickup_forecast"} <= {m.id for m in ontology.metrics}
+    assert "breakeven_volume_lift" not in {m.id for m in ontology.metrics}
 
 
 def test_bad_reference_is_rejected():
@@ -46,7 +53,9 @@ def test_describe_includes_definition_and_sources(ontology):
 
 def test_related_shows_influences(ontology):
     rel = ontology.related("pickup_pace")
-    assert {i["id"] for i in rel["influences"]} == {"pace_signals_demand", "pressure_slows_pickup"}
+    assert {i["id"] for i in rel["influences"]} == {"pace_signals_demand"}
+    assert {"model_forecast_signals_demand", "empirical_forecast_signals_demand",
+            "competitor_price_change_signals_demand"} <= {i.id for i in ontology.influences}
 
 
 def test_unknown_quality_flag_keeps_known_notes(ontology):
@@ -56,13 +65,3 @@ def test_unknown_quality_flag_keeps_known_notes(ontology):
         f"{flag.name}。{flag.meaning} {flag.impact}",
         "未登记的质量标志 unknown_flag，含义待补充到 quality_flags.yaml",
     ]
-
-
-def test_breakeven_1099_to_988(ontology):
-    result = breakeven_volume_lift(ontology, 1099, 988)
-    assert result.value == pytest.approx(0.1123, abs=1e-4)
-
-
-def test_breakeven_rejects_price_increase(ontology):
-    with pytest.raises(ValueError, match="低于"):
-        breakeven_volume_lift(ontology, 988, 1099)

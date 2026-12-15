@@ -1,0 +1,9 @@
+question: 低价多收怎么计算，是否还按降价保本所需增量表述？
+status: confirmed
+answer_source: packages/revmoment-ontology/src/revmoment_ontology/definitions/metrics.yaml
+calls:
+  - tool: describe
+    args: {concept: 低价多收}
+    expect:
+      equals: {matches.0.id: low_price_gain}
+      contains: {matches.0.definition: ["基准散客售房数", "线上散客平均房价", "不再表述为“降价保本所需增量”"]}

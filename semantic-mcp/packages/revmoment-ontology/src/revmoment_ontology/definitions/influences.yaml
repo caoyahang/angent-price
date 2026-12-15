@@ -8,18 +8,26 @@
   direction: positive
   condition: 相似日真实样本数达到下限（下限待专家定）
 
-- id: high_anchor_drives_pressure
-  name: 高阶竞对降价加大本店压力
-  definition: 高阶竞对最低可比价越低，越接近或低于本店价格，本店的价格竞争压力越大。
-  from: high_tier_min_comparable_price
-  to: price_pressure
-  direction: negative
-  condition: 比较前确认产品可比、报价可订
+- id: model_forecast_signals_demand
+  name: 模型预测反映需求强弱
+  definition: 模型预测的抵达日入住量高于常态时，说明需求偏强；低于常态时偏弱。
+  from: model_forecast_rooms
+  to: demand_strength
+  direction: positive
+  condition: 预测总量与市场拆分齐全，缺项时不参与判断
 
-- id: pressure_slows_pickup
-  name: 价格压力拖慢线上进单
-  definition: 价格竞争压力大时，本店线上进单通常放慢。
-  from: price_pressure
-  to: pickup_pace
-  direction: negative
-  condition: 团队和协议客进单不受公开价直接影响，单独看
+- id: empirical_forecast_signals_demand
+  name: 实证预测反映需求强弱
+  definition: 实证预测的抵达日入住量高于常态时，说明需求偏强；低于常态时偏弱。
+  from: empirical_forecast_rooms
+  to: demand_strength
+  direction: positive
+  condition: 实证预测可用且基期与市场范围一致
+
+- id: competitor_price_change_signals_demand
+  name: 竞争酒店公开市场价格变化反映需求强弱
+  definition: 竞争酒店公开市场价上升说明该区域需求走强，本店需求相对增强；竞对公开价下降说明需求走弱。
+  from: competitor_price_change
+  to: demand_strength
+  direction: positive
+  condition: 同一竞对最近两个有效采集批次的公开价变化，缺上一批或关房时不判断

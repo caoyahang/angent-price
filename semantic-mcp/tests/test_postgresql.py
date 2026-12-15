@@ -213,7 +213,7 @@ def test_production_semantics(pg_call):
     assert {"currency_unknown", "prediction_after_slot", "comparison_unverified"} <= set(stay["quality_flags"])
     assert all("未登记的质量标志" not in note for note in stay["quality_notes"])
     for metric, expected in {"online_otb": 55, "offline_otb": 57, "group_otb": 11, "hotel_otb": 123,
-                             "room_balance": 99, "model_forecast_rooms": 142, "empirical_forecast_rooms": 142.5,
+                             "model_forecast_rooms": 142, "empirical_forecast_rooms": 142.5,
                              "historical_transient_mean": 145.125, "transient_otb_pace": 112 / 145.125}.items():
         value = pg_call("get_metric", metric_id=metric, **args)
         assert float(value["value"]) == pytest.approx(expected)

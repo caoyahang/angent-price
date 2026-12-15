@@ -1,11 +1,15 @@
 # 概念：没有直接观测值、要从指标推断的业务状态。影响关系的起点或终点可以是概念。
 - id: demand_strength
   name: 需求强弱
-  definition: 该抵达日的需求相对常态的强弱。没有直接观测值，由进单节奏、预测入住等推断。
+  definition: 该抵达日的需求相对常态的强弱。没有直接观测值，由进单节奏、需求预测数据（模型预测与实证预测）和竞争酒店公开市场价格变化共同推断；本店限价配置不参与需求强弱判断。
 
-- id: price_pressure
-  name: 价格竞争压力
-  definition: 本店公开价相对竞对可比价的位置带来的压力。本店价格高于高阶竞对最低可比价时，压力大。
+- id: price_limit
+  name: 门店限价与线下抑制配置
+  definition: threshold_table 中的门店限价、线下抑制参数、繁忙日阈值等配置，只作用价格边界或线下散客，与线上最终目标、满房线上散客进单目标数无关联，不作为定价决策的输入节点。
+
+- id: pricing_operating_result
+  name: 定价经营结果
+  definition: 观测日本店 OTA 价格策略与线上散客订单量的实际结果，由“OTA 价格 + 线上散客进单数”两部分组成；是观测结果而非未来预测，其中 OTA 价格仅为公开挂牌/观测价，执行生效需另取证。
 
 - id: transient
   name: 散客
@@ -16,3 +20,47 @@
 - id: sellable_inventory
   name: 实际可售
   definition: 指定渠道、房型和日期在约束下可售的房量，不能用配置房量减已占房量替代。
+
+- id: online_transient
+  name: 线上散客
+  definition: 细分市场组 Subtotal_Public 下各启用末级细分市场的并集，排除线下散客和团队；在手口径等于线上在手。
+
+- id: offline_transient
+  name: 线下散客
+  definition: 细分市场组 Offline_FIT 及其末级细分市场对应的线下渠道散客，不等于“到店入住的散客”(walk-in)，也不包含团队；与线上散客、团队互斥。
+
+- id: group_business
+  name: 团队
+  definition: 细分市场组 Group 对应的团队业务，与散客互斥；团队在手为块状事件，不能用相似日平均预测迟到团队。
+
+- id: segment_hierarchy
+  name: 细分市场层级
+  definition: 细分市场组是子树节点，细分市场是叶子节点；在手先按末级市场代码归集，再逐级汇总到组。缺末级映射时组小计留空，不能把组名当作市场代码。
+
+- id: operating_basis
+  name: 经营口径区分
+  definition: 实际经营(static_data)是已发生日期的结果，动态在手/预测(dynamic_input/prediction_*)是决策辅助快照。“经营数据”默认指实际经营静态数据并包含收入、ADR 等；空字段返回缺项而非 0。
+
+- id: monthly_business_summary
+  name: 月度经营汇总
+  definition: 按自然月汇总实际、预算、预测与混合在手：当月过去日取 static_data，未来日取每个抵达日最新预测；预算取整月；在手当月至今混合实际/动态 OTB 扣免房；去年同期按对齐日期取数。
+
+- id: last_year_alignment
+  name: 去年同期对齐
+  definition: 目标日期对应去年同口径日期，优先取 historical_date_matching 的 years_back=1 映射，否则回退 ISO 同周同星期；查询结果须返回对齐日期与匹配方法。
+
+- id: ota_listing_price
+  name: OTA 挂牌价
+  definition: platform_price 中指定平台、抵达日、房型的最新抓取挂牌价；price=-1 表示关房/不可订，不是价格。挂牌价不代表渠道执行价，币种在原表未登记。
+
+- id: fillup_probability_reference
+  name: 满房概率（启发式参考）
+  definition: 按相似日线上进单均值与线上剩余任务估算的可解释参考概率：任务为0时为1，否则 clamp(线上相似日平均进单÷线上任务,0,1)。线上任务与门店限价/线下抑制配置无关；注明样本数、口径与假设，不是系统写死的唯一概率，也不作为报价决策硬约束；另保留全店剩余库存口径用于对账。
+
+- id: revenue_moment_lifecycle
+  name: 收益时刻运行机制
+  definition: 定价决策先登记链上点(chain)，执行后形成终局(chain_realized/terminal)，未采纳形成最终立场(final_position)；已实现价值只归因 AI 决策，未采纳建议按机会成本记录；锚价取首次打标时刻的 OTA 挂牌价，按日台账累计，未实现负值归零但保留原始值，结算按酒店+抵达日幂等重算。低价多收(LOW_PRICE_GAIN)按“（当日线上散客进单量 − 基准散客售房数）× 线上散客平均房价”口径打标与答辩，不使用“降价保本所需增量”或净贡献/保本表述。
+
+- id: ota_traffic
+  name: 平台流量
+  definition: OTA 平台曝光、详情访问、支付订单与金额、排名等流量观测；采集仅覆盖部分酒店/平台，无数据时必须返回缺项标志而不是 0。

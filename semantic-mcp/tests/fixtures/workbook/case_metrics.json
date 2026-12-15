@@ -15,17 +15,6 @@
     ]
   },
   {
-    "case_id": "BC-10",
-    "metric": "legacy_task_coverage",
-    "scope": "策略页｜旧版对照",
-    "inputs": {
-      "mean_all_market_pickup": "58.8",
-      "remaining_hotel_rooms": 123
-    },
-    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A12",
-    "observed_context": "北京泛太平洋，12-12 抵达；策略页列参考进单均值 58.8 间、相对剩余 123 间，显示 48%。"
-  },
-  {
     "case_id": "BC-11",
     "metric": "forecast_remaining_rooms",
     "scope": "全店｜三市场合计",
@@ -142,17 +131,6 @@
     ]
   },
   {
-    "case_id": "BC-21",
-    "metric": "legacy_task_coverage",
-    "scope": "策略页｜旧版对照",
-    "inputs": {
-      "mean_all_market_pickup": "19.2",
-      "remaining_hotel_rooms": 97
-    },
-    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A23",
-    "observed_context": "线上目标 148、在手 55、还需 93 间，相似日线上均值 15.5 间。全店剩余 97 间，全部市场参考进单均值 19.2 间。"
-  },
-  {
     "case_id": "BC-22",
     "metric": "transient_otb_pace",
     "scope": "线上及线下散客；团队另列",
@@ -185,39 +163,6 @@
     },
     "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A25",
     "observed_context": "分层表中高阶组当前均价 1,356 元；价差带表标为“vs 高阶锚最低价”，今日价差 −167 元，对应锚价 1,218 元。"
-  },
-  {
-    "case_id": "BC-24",
-    "metric": "room_balance",
-    "scope": "房态表账面余房",
-    "inputs": {
-      "room_base": 220,
-      "occupied_rooms": 121
-    },
-    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A26",
-    "observed_context": "12-10 查 12-12 抵达：房态表列出 12 个房型，出租 121 间。当天 07:12 同批房型明细另有 DE 2 间、SS6 0 间，合计 123 间，与 13 时档全店在手一致。"
-  },
-  {
-    "case_id": "BC-24",
-    "metric": "room_balance",
-    "scope": "全店策略页余房",
-    "inputs": {
-      "room_base": 220,
-      "occupied_rooms": 123
-    },
-    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A26",
-    "observed_context": "12-10 查 12-12 抵达：房态表列出 12 个房型，出租 121 间。当天 07:12 同批房型明细另有 DE 2 间、SS6 0 间，合计 123 间，与 13 时档全店在手一致。"
-  },
-  {
-    "case_id": "BC-24",
-    "metric": "room_balance",
-    "scope": "豪华双床账面余房",
-    "inputs": {
-      "room_base": 28,
-      "occupied_rooms": 26
-    },
-    "source": "https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=rRZVH2&range=A26",
-    "observed_context": "12-10 查 12-12 抵达：房态表列出 12 个房型，出租 121 间。当天 07:12 同批房型明细另有 DE 2 间、SS6 0 间，合计 123 间，与 13 时档全店在手一致。"
   },
   {
     "case_id": "BC-26",

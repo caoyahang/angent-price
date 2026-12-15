@@ -60,7 +60,7 @@ uv run semantic-mcp --sample
 
 - **在手**。指定 `capture_slot` 读取库内留存的对应档，`{"kind":"latest"}` 读取最近留存档。线上房量来自当前门店树映射的市场明细，全店房量来自同档全店汇总行，两项各自返回源行和缺项原因。用 `{"kind":"as_of","as_of":"2026-12-03T12:00:00+08:00"}` 查询决策时可见值时，当前数据源缺少整批首次可见时间和修订历史，两项房量均为空。源行创建、更新时间仅作追溯。
 - **竞对报价**。指定本店产品、抵达日、带时区的决策截止点和竞对层级。每个竞对产品选当时已经抓取且已经可见的最后一条报价，再核对产品条件、可订状态与币种。高阶取最低、低阶取最高。目标币种为 CNY。异币报价在 `excluded` 中保留原币金额和源行，缺少合格报价时 `anchor` 为空。SQLite 样本具备报价映射，PostgreSQL 的报价及可见时间映射仍待核对，实库 MCP 工具清单据此省略该查询。
-- **其他入口**。`describe` 查定义，资源 `ontology://overview` 给出本体概览。`get_entity` 查酒店或旧决策，`configured_room_count` 查当前配置房量，`breakeven_volume_lift` 计算同币种降价所需的保本销量增幅。
+- **其他入口**。`describe` 查定义，资源 `ontology://overview` 给出本体概览。`get_entity` 查酒店或旧决策，`configured_room_count` 查当前配置房量。PostgreSQL 还可查定价决策与定价经营结果（`query_pricing_decision`，OTA 价格+线上散客进单数）、团队订单（`query_team_orders`）、BAR 价与竞对价格变化，收益时刻低价多收口径（`describe` 查 低价多收 / `low_price_gain`）。
 
 实库联调使用 `uv run semantic-mcp --local-config .screct`，其中 `.screct` 为本地已有只读连接配置所在目录。PostgreSQL 连接默认使用 TLS、只读事务与查询超时。此模式将成功调用存入该目录的 `semantic-mcp-calls.sqlite3`。运行条件集成测试时使用 `SEMANTIC_TEST_LOCAL_CONFIG=.screct uv run pytest tests/test_postgresql.py`。
 
@@ -90,7 +90,19 @@ Python 可直接调用 `revmoment_ontology.query_net_pickup`，MCP 使用同名�
 
 PostgreSQL 按请求酒店调用 `query_stay_evidence`，返回指定留存档的三市场在手，以及同日预测、散客 Pace、房型账面、挂牌和当前限价。[生产验收](../docs/生产定价证据验收.md)
 
-## 本体 0.7.0 与服务 0.3.0
+## 经营、挂牌价、策略、收益时刻与流量
+
+PostgreSQL 业务库按指标 `routes` 另行公布以下只读工具，样本服务不公布：
+
+- `query_operating_actuals` / `query_monthly_overview` / `query_last_year_same_period`：静态经营实际取 `public.static_data` 全店汇总，返回售出房量、入住率、ADR、RevPAR 以及客房/餐饮/总收入（空字段保留缺项）；月度概览按页面口径汇总当月实际、预算、预测、混合在手、上月与去年同月；去年同期按 `historical_date_matching` 对齐（缺失时回退 ISO 同周同星期）。
+- `query_posted_prices`：本店挂牌价按 `hotel_basic_config.execution_price_source`（缺省 ctrip）选择来源，携程走 `etl.pricing` 最新采集、其他平台走 `platform_price` 最新批次；竞对挂牌价按页面口径关联有效竞对关系、取最近采集日并按竞对求平均，返回高阶/低阶分层及来源说明。
+- `query_strategy_dashboard`：返回细分市场组（线上散客/线下散客/团队/其他）在手、满房容量、相似日样本统计、模型与实证预测、满房任务和满房概率完整推导（模型/实证/旧版参考及选中原因）。v1 未含节假日常温分层与日型加权，已在 `assumptions` 中注明。
+- `query_revenue_moments`：返回收益时刻全链路（信号→打标→日归因台账→结算）数据、按抵达日汇总和生命周期说明；结算价值按满房溢价 `full_house_value` 与低价多收 `low_price_gain_value` 分列。低价多收公式为（当日线上散客进单量−基准散客售房数）×线上散客平均房价。
+- `query_traffic`：返回 `platform_traffic` 文本原值解析（数值/百分比/排名文本）与维度清单，缺采集返回 `no_traffic_data`。
+
+指标 ID 与概念（细分市场组、线下散客、收益时刻、满房概率等）见 `list_ontology` 与 `describe`。新增质量标志与来源已登记在 `definitions/sources.yaml`、`quality_flags.yaml`。
+
+## 本体 0.9.3 与服务 0.3.0
 
 [首版验收、实库限制及复验参数](../docs/本体语义MCP首版验收.md) · [指标查询与路由](packages/revmoment-ontology/src/revmoment_ontology/catalog.py)
 

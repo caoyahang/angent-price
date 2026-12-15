@@ -98,11 +98,6 @@
   meaning: 指定分层没有符合时点条件的竞对。
   impact: 核对竞对维护和生效期。
   owner: 收益经理
-- id: assumes_same_commission_no_other_costs
-  name: 保本计算的简化假设
-  meaning: 假设两种价格佣金率相同，未计其他变动成本及退订重订。
-  impact: 该结果用于房费收入的初步对照。
-  owner: 收益经理
 - id: stale_quote
   name: 报价过期
   meaning: 报价年龄超过该数据源登记的阈值。
@@ -178,4 +173,130 @@
   name: 房型账面缺项
   meaning: 房型账面缺项。
   impact: 核对配置覆盖、重复和空值。
+  owner: RevMoment
+
+- id: static_data_missing
+  name: 静态经营数据缺失
+  meaning: 指定范围没有 static_data 对应日期或全店汇总行。
+  impact: 实际经营值留空，核对数据推送，不能按 0 代替。
+  owner: RevMoment
+
+- id: operating_field_missing
+  name: 经营字段未填
+  meaning: 源表该日该字段为空（如部分酒店未填收入或可售房量）。
+  impact: 对应指标留空；不影响其他已填字段。
+  owner: RevMoment
+
+- id: monthly_budget_missing
+  name: 月度预算缺失
+  meaning: predict_budget_data 没有该月预算行或未填值。
+  impact: 预算完成率留空，不能按 0 代替。
+  owner: RevMoment
+
+- id: monthly_partial_history
+  name: 当月为部分月
+  meaning: 当月实际仅到最近有数据日期，预算与历史整月完整仍按整月口径。
+  impact: 实际与预算不可直接按同期比较，查看 end_date。
+  owner: RevMoment
+
+- id: segment_forecast_missing
+  name: 分市场预测缺项
+  meaning: 缺少线上/线下/团队分市场预测或总量行重复。
+  impact: 满房概率中的线上任务留空，不推断缺失市场。
+  owner: RevMoment
+
+- id: listing_closed
+  name: 挂牌价为关房
+  meaning: platform_price 的 price=-1 表示关房或不可订。
+  impact: 价格留空，不能把 -1 当价格。
+  owner: RevMoment
+
+- id: listing_stale
+  name: 挂牌数据陈旧
+  meaning: 该平台/本店挂牌最新抓取时间明显旧于查询日期或已配置平台无近期数据。
+  impact: 核对采集状态后再采用，保留原抓取时间。
+  owner: RevMoment
+
+- id: platform_price_missing
+  name: 挂牌价缺失
+  meaning: 指定平台的挂牌价没有源行。
+  impact: 挂牌价留空，不用其他平台或历史值回填。
+  owner: RevMoment
+
+- id: last_year_mapping_missing
+  name: 去年同期日期未映射
+  meaning: historical_date_matching 没有该目标日的 years_back=1 映射，使用 ISO 同周同星期回退。
+  impact: 核对匹配方法，参考性弱于已登记映射。
+  owner: RevMoment
+
+- id: last_year_data_missing
+  name: 去年同期数据缺失
+  meaning: 对齐后的去年日期没有静态经营或动态在手数据。
+  impact: 去年同期值留空，返回对齐日期与缺失原因。
+  owner: RevMoment
+
+- id: no_traffic_data
+  name: 无流量采集数据
+  meaning: 指定酒店/筛选项在 platform_traffic 没有行（该酒店未采集或日期无数据）。
+  impact: 流量指标返回空列表与缺项标志，不按 0 代替。
+  owner: RevMoment
+
+- id: traffic_value_unparsed
+  name: 流量原值非数值
+  meaning: 流量 value 是排名、分式或空字符串，不能直接当数值。
+  impact: 保留原文本并同时返回可解析数值或空值。
+  owner: RevMoment
+
+- id: heuristic_probability
+  name: 启发式参考概率
+  meaning: 满房概率由相似日线上进单均值与线上剩余任务直接比值并截断得到，未经概率模型校准。
+  impact: 作为可解释参考，须同时展示样本数、输入与假设。
+  owner: RevMoment
+
+- id: similar_day_samples_insufficient
+  name: 相似日样本不足
+  meaning: 同提前期、在手区间内的可用历史相似日少于 2 个。
+  impact: 相似日均值和满房概率留空，列出筛选条件。
+  owner: RevMoment
+
+- id: moment_value_unset
+  name: 收益时刻未结算
+  meaning: 收益时刻行尚未结算（value_pool/calc_method/value_amount/settled_at 为空）。
+  impact: 价值留空，按结算口径重算后再引用。
+  owner: RevMoment
+
+- id: missing_parameter
+  name: 参数缺失
+  meaning: 计算所需的满房目标或行项目缺少必要参数。
+  impact: 该步骤留空并返回原因。
+  owner: RevMoment
+
+- id: source_history_unverified
+  name: 新接入源历史待核
+  meaning: 新登记业务源表的历史保留期与首次可见时间尚未核验。
+  impact: 仅用于当前状态下查询与对账，不冒充历史决策快照。
+  owner: RevMoment
+
+- id: anchor_ota_priority
+  name: 锚价来源优先级
+  meaning: 收益时刻锚价优先取首次打标时刻的 OTA 挂牌价，缺失时保留空值并标注来源。
+  impact: 不能改用决策价或抵达日价格替换锚价。
+  owner: RevMoment
+
+- id: team_order_room_type_missing
+  name: 团队订单缺少预订房型
+  meaning: public.inquiry 源表未提供预订房型字段，团队订单与房型的关联留空。
+  impact: 不按房量或价格反推房型，返回缺项标志与说明。
+  owner: RevMoment
+
+- id: bar_source_unverified
+  name: BAR 价基础房型口径待核
+  meaning: 源表无法逐房型识别基础房型，仅能提供全店或酒店级最低公开价。
+  impact: 返回最低公开价并标注该标志，不声称严格基础房型最低价。
+  owner: RevMoment
+
+- id: price_band_forecast_unavailable
+  name: 价格带线上散客进单量预测缺项
+  meaning: 留存表未直接保存按定价价格带预测的线上散客进单量，需定价模型按价格带计算。
+  impact: 低价多收的价格带预测部分留空并标注，不用全店进单均值替代。
   owner: RevMoment

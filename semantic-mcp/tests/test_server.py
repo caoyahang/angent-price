@@ -10,7 +10,7 @@ def test_tools_and_resource_registered(ontology, engine):
     mcp = build_server(ontology, engine)
     tools = {t.name for t in asyncio.run(mcp.list_tools())}
     assert tools == {"list_ontology", "describe", "query_otb", "query_net_pickup", "query_comparable_quotes", "get_entity",
-                     "configured_room_count", "breakeven_volume_lift"}
+                     "configured_room_count"}
     resources = {str(r.uri) for r in asyncio.run(mcp.list_resources())}
     assert "ontology://overview" in resources
 
