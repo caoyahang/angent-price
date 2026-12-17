@@ -76,6 +76,10 @@ def query_pricing_decision(ontology: Ontology, engine: Engine, hotel_id: int, st
         "value": occupancy_value,
         "selected_source": source,
         "forecast_total_rooms": forecast_total,
+        "forecast_total_capture_date": forecast.get("total_capture_date") if forecast else None,
+        "forecast_segment_sum_rooms": forecast.get("segment_sum_rooms") if forecast else None,
+        "forecast_caliber": "分子取所选预测的全店总量行（_HOTEL_TOTAL_，对应日历页面主数），不是细分市场三行之和；"
+                            "细分市场之和见 forecast_segment_sum_rooms，二者分别建模可能不同。",
         "sellable_rooms": sellable_rooms,
         "formula": "预测入住售房数（模型或齐全实证预测）÷ 可售房间数",
         "missing_reason": None if occupancy_value is not None else "预测终值或可售房间数缺失，无法计算预测入住率",

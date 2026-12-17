@@ -11,6 +11,7 @@ from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
+from .competitor_alerts import build_alert_summary, evaluate_alerts
 from .entities import require_hotel
 from .ontology import Ontology
 from .parsing import parse_date
@@ -57,7 +58,9 @@ LIFECYCLE = [
         "stage": "5. 读取与本工具口径",
         "tables": [],
         "explanation": "本工具按 arrival_date（或 start_date/end_date 区间）并行返回 rev_moment、markers、signals（按 target_date）、overrides（按 target_date）"
-                       "与 marker 关联的 daily_ledger，并按抵达日汇总已实现/机会价值与未结算数量。",
+                       "与 marker 关联的 daily_ledger，并按抵达日汇总已实现/机会价值与未结算数量；"
+                       "同时按抵达日区间实时返回竞对价格变动告警 competitor_price_alerts（platform_price 每个生效竞对最近两批有效价 + 门店阈值，"
+                       "涨价 high / 降价 lower）及规则说明 competitor_price_alert_summary。",
     },
 ]
 
@@ -76,6 +79,8 @@ class RevenueMomentsResult(Result):
     overrides: list[dict[str, Any]] = Field(default_factory=list)
     ledger: list[dict[str, Any]] = Field(default_factory=list)
     ledger_summary: dict[str, Any]
+    competitor_price_alerts: list[dict[str, Any]] = Field(default_factory=list)
+    competitor_price_alert_summary: dict[str, Any] = Field(default_factory=dict)
     low_price_gain: dict[str, Any] = Field(default_factory=dict)
     lifecycle: list[dict[str, Any]]
     notes: list[str] = Field(default_factory=list)
@@ -186,18 +191,25 @@ def query_revenue_moments(ontology: Ontology, engine: Engine, hotel_id: int,
             raise ValueError("收益时刻查询区间请控制在 366 天以内。")
     flags = ["source_history_unverified"]
     notes = ["信号按 target_date 过滤，标记/收益时刻按 arrival_date 过滤，人工覆盖按 target_date 过滤。"]
+    alert_rows: list[dict] = []
     with _connect(engine) as conn:
         if start is None:
             bounds = conn.execute(text(load_sql("moments_date_bounds")), {"hotel_id": hotel_id}).mappings().first()
             max_date = _as_date(bounds["max_date"]) if bounds else None
             if max_date is None:
+                notes.append("未指定日期且没有 rev_moment 数据，竞对价格变动告警返回空。")
                 return RevenueMomentsResult(
                     hotel_id=hotel_id, hotel_name=hotel["hotel_name"], start_date=None, end_date=None,
                     arrival_date=None, summary={"moments_count": 0, "markers_count": 0, "signals_count": 0,
                                                 "overrides_count": 0, "settled_count": 0, "unsettled_count": 0,
                                                 "realized_value": 0.0, "opportunity_value": 0.0, "total_value": 0.0,
-                                                "full_house_value": 0.0, "low_price_gain_value": 0.0},
+                                                "full_house_value": 0.0, "low_price_gain_value": 0.0,
+                                                "competitor_price_alerts_count": 0,
+                                                "competitor_price_alerts_high_count": 0,
+                                                "competitor_price_alerts_lower_count": 0},
                     ledger_summary={"rows": 0, "daily_value_sum": 0.0},
+                    competitor_price_alerts=[],
+                    competitor_price_alert_summary=build_alert_summary([], hotel_id),
                     low_price_gain=_low_price_gain([], []), lifecycle=LIFECYCLE, notes=notes,
                     ontology_version=ontology.version, quality_flags=flags,
                     quality_notes=ontology.flag_notes(flags),
@@ -210,6 +222,9 @@ def query_revenue_moments(ontology: Ontology, engine: Engine, hotel_id: int,
         markers = _many(conn, "moment_markers_range", params)
         signals = _many(conn, "moment_signals_range", params)
         overrides = _many(conn, "moment_overrides_range", params)
+        alert_rows = _many(conn, "competitor_price_alerts", {
+            "hotel_id": hotel_id, "start_date": start, "end_date": end, "as_of": None,
+        })
         marker_ids = [row["id"] for row in markers if row.get("id") is not None]
         ledger = []
         if marker_ids:
@@ -221,6 +236,11 @@ def query_revenue_moments(ontology: Ontology, engine: Engine, hotel_id: int,
             notes.append(f"{label} 返回达到上限 {ROW_LIMIT} 行，结果可能被截断，请缩小日期区间。")
     if len(ledger) >= LEDGER_LIMIT:
         notes.append(f"ledger 返回达到上限 {LEDGER_LIMIT} 行，结果可能被截断。")
+    alerts = evaluate_alerts(alert_rows, hotel_id)
+    alerts_summary = build_alert_summary(alerts, hotel_id, start, end)
+    notes.append("竞对价格变动告警按 HRMS 竞对价格对比告警口径实时计算：platform_price role=competitor 且 price>=0，"
+                 "每个生效竞对取 capture_date 最近两批，变化比例严格大于阈值才触发（涨价 high / 降价 lower，单边未配置回退 1%）；"
+                 "阈值与排序规则见 competitor_price_alert_summary.rule。")
     settled = [row for row in moments if row.get("settled_at") is not None]
     unsettled = [row for row in moments if row.get("settled_at") is None]
     active_markers = [row for row in markers if str(row.get("status") or "").upper() == "ACTIVE"]
@@ -238,6 +258,9 @@ def query_revenue_moments(ontology: Ontology, engine: Engine, hotel_id: int,
         "cancelled_markers_count": len(markers) - len(active_markers),
         "signals_count": len(signals),
         "overrides_count": len(overrides),
+        "competitor_price_alerts_count": len(alerts),
+        "competitor_price_alerts_high_count": alerts_summary["high_count"],
+        "competitor_price_alerts_lower_count": alerts_summary["lower_count"],
         "value_pool_counts": {
             str(pool or "none"): sum(1 for row in moments if row.get("value_pool") == pool)
             for pool in sorted({row.get("value_pool") for row in moments}, key=lambda x: str(x))
@@ -253,6 +276,7 @@ def query_revenue_moments(ontology: Ontology, engine: Engine, hotel_id: int,
             + [_as_date(row.get("arrival_date")) for row in markers]
             + [_as_date(row.get("target_date")) for row in signals]
             + [_as_date(row.get("target_date")) for row in overrides]
+            + [_as_date(row.get("date")) for row in alerts]
         ) if day is not None
     })
     by_day = []
@@ -261,6 +285,7 @@ def query_revenue_moments(ontology: Ontology, engine: Engine, hotel_id: int,
         day_markers = [row for row in markers if _as_date(row.get("arrival_date")) == day]
         day_signals = [row for row in signals if _as_date(row.get("target_date")) == day]
         day_overrides = [row for row in overrides if _as_date(row.get("target_date")) == day]
+        day_alerts = [row for row in alerts if _as_date(row.get("date")) == day]
         day_active = [row for row in day_markers if str(row.get("status") or "").upper() == "ACTIVE"]
         by_day.append({
             "date": day.isoformat(),
@@ -275,6 +300,11 @@ def query_revenue_moments(ontology: Ontology, engine: Engine, hotel_id: int,
             "active_markers_count": len(day_active),
             "signals_count": len(day_signals),
             "overrides_count": len(day_overrides),
+            "competitor_price_alerts_count": len(day_alerts),
+            "competitor_price_alerts_high_count": sum(
+                1 for row in day_alerts if row.get("comparison_type") == "high"),
+            "competitor_price_alerts_lower_count": sum(
+                1 for row in day_alerts if row.get("comparison_type") == "lower"),
         })
     ledger_summary = {
         "rows": len(ledger),
@@ -295,6 +325,8 @@ def query_revenue_moments(ontology: Ontology, engine: Engine, hotel_id: int,
         arrival_date=single, summary=summary, by_arrival_date=by_day,
         moments=clean(moments), markers=clean(markers), signals=clean(signals),
         overrides=clean(overrides), ledger=clean(ledger), ledger_summary=ledger_summary,
+        competitor_price_alerts=clean(alerts),
+        competitor_price_alert_summary=clean(alerts_summary),
         low_price_gain=low_price_gain, lifecycle=LIFECYCLE, notes=notes,
         ontology_version=ontology.version,
         quality_flags=flags, quality_notes=[*ontology.flag_notes(flags), *notes],

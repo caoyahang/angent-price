@@ -16,6 +16,7 @@ from .otb_source import parse_retained_slot
 from .parsing import parse_date, source_zone
 from .queries import load_sql
 from .results import Result
+from .serialization import clean
 
 
 class EvidenceSection(BaseModel):
@@ -167,16 +168,42 @@ def _prediction(rows, *, empirical, slot_end, zone=None, total_market):
     if any(late(row.get(key)) for row in rows for key in ("updated_at", "created_at")):
         flags.append("prediction_after_slot")
         notes.append("有源行更新时间晚于请求小时档。仅用于同日留存对账，不可当作该档已知预测。")
-    values = {"rooms": rooms, "display_rooms": int(Decimal(str(rooms)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-              if rooms is not None else None}
-    if empirical:
-        values["markets"] = {
-            key: group_rows[label][0]["rooms"] if len(group_rows[label]) == 1 else None
-            for label, key in _DISPLAY_GROUPS.items()
-        }
+    markets = {
+        key: group_rows[label][0]["rooms"] if len(group_rows[label]) == 1 else None
+        for label, key in _DISPLAY_GROUPS.items()
+    }
+    segment_sum = (float(sum(Decimal(str(value)) for value in markets.values()))
+                   if all(value is not None for value in markets.values()) else None)
+    segment_sum_display = (int(Decimal(str(segment_sum)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+                           if segment_sum is not None else None)
+    difference = (float(Decimal(str(rooms)) - Decimal(str(segment_sum)))
+                  if rooms is not None and segment_sum is not None else None)
+    capture_dates = {clean(row.get("capture_date")) for row in rows if row.get("capture_date") is not None}
+    capture_date = next(iter(capture_dates)) if len(capture_dates) == 1 else None
+    values = {
+        "rooms": rooms,
+        "display_rooms": int(Decimal(str(rooms)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+        if rooms is not None else None,
+        "markets": markets,
+        "segment_sum": segment_sum,
+        "segment_sum_display": segment_sum_display,
+        "total_minus_segment_sum": difference,
+        "total_segment_consistent": (difference == 0) if difference is not None else None,
+        "capture_date": capture_date,
+        "total_caliber": ("实证预测全店总量行（prediction_empirical_output 的 _HOTEL_TOTAL_，对应日历页面主数）"
+                          if empirical else
+                          "模型预测全店总量行（prediction_output 的 _HOTEL_TOTAL_，对应日历页面主数）"),
+        "segment_sum_caliber": "细分市场口径：线上散客+线下散客+团队三行分别预测之和，与全店总量分别建模，不互相替代",
+    }
     if rooms is None:
         flags.append("forecast_unavailable")
         notes.append("总量行缺失或重复。")
+    notes.append("values.rooms/display_rooms 为全店总量口径（日历页面主数），values.markets 与 segment_sum 为细分市场口径；"
+                 "两口径分别建模或经近窗同步取整时可能不一致，以 total_minus_segment_sum 与 total_segment_consistent 核对。")
+    if empirical:
+        notes.append("实证预测 markets 为原值，display 字段按四舍五入取整。")
+    else:
+        notes.append("prediction_output 的近期窗口 _HOTEL_TOTAL_ 行可能由实证同步覆盖，分市场行独立留存，引用时核对 capture_date 与更新时间。")
     return EvidenceSection(source=source, rows=rows, values=values, notes=notes, quality_flags=list(dict.fromkeys(flags)))
 
 

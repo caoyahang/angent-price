@@ -327,27 +327,29 @@
   name: 日历模型预测
   definition: >-
     取自 public.prediction_output 的 predicted_room_occupied：按 capture_date 分组取不晚于查询锚点日的最近批次；
-    全店总量取最近含 _HOTEL_TOTAL_ 的批次，线上/线下/团队三市场取最近含分市场行的批次，两组可能来自不同批次
-    （分别返回 total_capture_date 与 segment_capture_date）。与实证预测并列，不互相替代。
+    全店总量取最近含 _HOTEL_TOTAL_ 的批次（对应日历页面主数），线上/线下/团队三市场取最近含分市场行的批次，
+    两组分别建模、可来自不同批次，总量不保证等于三市场之和（分别返回 total_capture_date、segment_capture_date、
+    markets、segment_sum、segment_sum_display、total_minus_segment_sum、total_segment_consistent）。与实证预测并列，不互相替代。
   unit: rooms
   grain: [hotel, stay_unit]
   inputs: [forecast_snapshot]
   sources: [stay_model]
-  as_of_rule: 取不晚于查询锚点日的最近留存批次；留存档对账，首次可见时间待核。
-  edge_cases: [缺行、重复或样本不足时留空]
+  as_of_rule: 取不晚于查询锚点日的最近留存批次；近窗全店总量行会被实证同步覆盖；留存档对账，首次可见时间待核。
+  edge_cases: [缺行、重复或样本不足时留空, 总量与细分市场之和不一致时保留两者并以 total_minus_segment_sum 标注差值]
 
 - id: empirical_forecast_rooms
   name: 实证预测
   definition: >-
     取自 public.prediction_empirical_output 的 empirical_rooms：抽取规则同日历模型预测（最近批次、不晚于锚点日、
-    总量与三市场可来自不同批次）。与模型预测的关系：定价主口径优先实证预测（三市场齐全且与模型总量偏差不超过总房量 15%），
-    否则用三市场齐全的模型预测；仅一方齐全时用齐全者。
+    总量与三市场可来自不同批次）；返回原值 rooms 与展示值 display_rooms，并同样返回 markets、segment_sum、
+    segment_sum_display、total_minus_segment_sum、total_segment_consistent。与模型预测的关系：定价主口径优先实证预测
+    （三市场齐全且与模型总量偏差不超过总房量 15%），否则用三市场齐全的模型预测；仅一方齐全时用齐全者。
   unit: rooms
   grain: [hotel, stay_unit]
   inputs: [forecast_snapshot]
   sources: [stay_empirical]
   as_of_rule: 取不晚于查询锚点日的最近留存批次；留存档对账，首次可见时间待核。
-  edge_cases: [缺行、重复或样本不足时留空]
+  edge_cases: [缺行、重复或样本不足时留空, 原值与展示取整分别保留, 总量与细分市场之和不一致时保留两者并以 total_minus_segment_sum 标注差值]
 
 # 0.8.0 静态经营、月度概览与去年同期。
 - id: actual_room_revenue
@@ -568,7 +570,7 @@
 - id: competitor_price_change
   name: 竞争酒店公开市场价格变化
   status: draft
-  definition: 同一竞对最近两个有效采集批次间的公开价格变化（最新价 − 上一批价，可附变化率），作为需求强弱输入的竞争酒店公开市场价格变化。
+  definition: 同一竞对最近两个有效采集批次间的公开价格变化（最新价 − 上一批价，可附变化率），作为需求强弱输入的竞争酒店公开市场价格变化；不应用门店阈值，不筛选升降幅。
   unit: CNY
   grain: [hotel, stay_unit]
   inputs: [price_observation, competes_with]
@@ -577,6 +579,23 @@
   edge_cases:
     - 缺上一批采集或任一价为关房时变化留空并标注原因
     - 变化率分母非正时留空
+- id: competitor_price_alert
+  name: 竞对价格变动告警
+  status: draft
+  definition: >-
+    按 HRMS 竞对价格对比告警口径实时评估：每个生效竞对在指定入住日按 platform_price（role=competitor 且 price>=0）
+    取 capture_date 最近两批，绝对变化比例严格大于门店阈值才触发，latest>previous 为 high（涨价）、latest<previous 为 lower（降价）；
+    阈值取 hotel_compet_relationship.threshold_lc_price_ratio_upper/lower（小数比例），单边未配置回退 0.01（1%）；
+    与不做阈值筛选的 competitor_price_change 并存。
+  unit: ratio
+  grain: [hotel, stay_unit]
+  inputs: [price_observation, competes_with]
+  as_of_rule: 实时按 platform_price 计算，取截至查询时点（as_of）每个生效竞对最近两个有效采集批次；不读取可能陈旧的告警缓存快照。
+  sources: [posted_price, hotel_competitor_relation, competitor_directory]
+  edge_cases:
+    - 缺上一批或上一批为 0 或任一批关房(-1)不告警
+    - 变化比例未严格大于阈值或两批相等不告警
+    - 阈值单边未配置时该边回退 1%
 - id: predicted_occupancy_rate
   name: 预测入住率
   status: draft

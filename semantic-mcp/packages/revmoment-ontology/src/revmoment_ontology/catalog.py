@@ -48,6 +48,7 @@ MONTHLY_METRICS = {
 LAST_YEAR_METRICS = {"last_year_room_revenue", "last_year_adr", "last_year_occ"}
 POSTED_PRICE_METRICS = {
     "own_ota_listing_price", "competitor_ota_listing_price", "bar_price", "competitor_price_change",
+    "competitor_price_alert",
 }
 STRATEGY_METRICS = {
     "full_house_target_rooms", "fillup_sellable_rooms", "similar_day_online_pickup_mean",
@@ -60,6 +61,7 @@ MOMENT_METRICS = {
     "revenue_moment_realized", "revenue_moment_opportunity",
     "revenue_moment_anchor_price", "revenue_moment_daily_value",
     "revenue_signal_count", "revenue_marker_count", "low_price_gain",
+    "competitor_price_alert",
 }
 PRICING_DECISION_METRICS = {
     "predicted_occupancy_rate", "pricing_ota_price", "pricing_online_transient_pickup",

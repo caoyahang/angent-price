@@ -12,6 +12,7 @@ from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
+from .competitor_alerts import build_alert_summary, evaluate_alerts
 from .entities import require_hotel
 from .ontology import Ontology
 from .parsing import parse_as_of, parse_date
@@ -35,6 +36,8 @@ class PostedPricesResult(Result):
     bar_price: dict[str, Any] | None = None
     competitors: list[dict[str, Any]] = Field(default_factory=list)
     competitor_price_changes: list[dict[str, Any]] = Field(default_factory=list)
+    competitor_price_alerts: list[dict[str, Any]] = Field(default_factory=list)
+    competitor_price_alert_summary: dict[str, Any] = Field(default_factory=dict)
     competitor_capture_date: str | None = None
     tier_source: str | None = None
     tier1: list[str] = Field(default_factory=list)
@@ -292,6 +295,9 @@ def query_posted_prices(ontology: Ontology, engine: Engine, hotel_id: int, stay_
         prev_by_id = {row["compet_id"]: float(row["price"]) for row in prev_rows
                       if row.get("price") is not None}
         previous_capture = clean(prev_rows[0].get("capture_date")) if prev_rows else None
+        alert_rows = _many(conn, "competitor_price_alerts", {
+            "hotel_id": hotel_id, "start_date": stay, "end_date": stay, "as_of": cutoff,
+        })
 
     if self_price is None:
         flags.append("platform_price_missing")
@@ -358,6 +364,13 @@ def query_posted_prices(ontology: Ontology, engine: Engine, hotel_id: int, stay_
     if bar_price is not None:
         notes.append("BAR 价取本店当前平台最低公开价；源表无法逐房型识别基础房型时保留该价并标注 bar_source_unverified。")
     notes.append("competitor_price_changes 为同一竞对最近两个有效采集批次的公开价格变化，用于需求强弱中的竞争酒店公开市场价格变化输入；缺上一批次时留空。")
+    alerts = evaluate_alerts(alert_rows, hotel_id)
+    alerts_summary = build_alert_summary(alerts, hotel_id, stay, stay)
+    notes.append("competitor_price_alerts 按 HRMS 竞对价格对比告警口径实时计算："
+                 "platform_price 中 role=competitor 且 price>=0，每个生效竞对取 capture_date 最近两批，"
+                 "变化比例严格大于阈值才告警（latest>previous 为 high 涨价，latest<previous 为 lower 降价）；"
+                 "阈值取 hotel_compet_relationship.threshold_lc_price_ratio_upper/lower，单边未配置回退 1%，"
+                 "详见 competitor_price_alert_summary.rule；与 competitor_price_changes 的 etl 日级均价口径不同。")
     flags = list(dict.fromkeys(flags))
     competitor_capture = competitors[0]["capture_date"] if competitors else None
     return PostedPricesResult(
@@ -367,6 +380,8 @@ def query_posted_prices(ontology: Ontology, engine: Engine, hotel_id: int, stay_
         platform_resolution=resolution, self_price=clean(self_price),
         bar_price=clean(bar_price), competitors=competitors,
         competitor_price_changes=competitor_price_changes,
+        competitor_price_alerts=alerts,
+        competitor_price_alert_summary=alerts_summary,
         competitor_capture_date=competitor_capture,
         tier_source=tier_source, tier1=tier1, tier2=tier2, notes=notes,
         ontology_version=ontology.version, quality_flags=flags,

@@ -104,7 +104,7 @@
 <a class="skip" href="#main">跳到正文</a>
 <header class="hero">
   <div class="hero-inner">
-    <p class="product">RevMoment / 本体 0.9.3 · MCP 0.3.0</p>
+    <p class="product">RevMoment / 本体 0.9.4 · MCP 0.3.0</p>
     <h1>开发手册</h1>
     <p class="lede">启动 RevMoment 只读 MCP，核对生产证据、冻结样本及工作簿案例，交给收益经理在 WorkBuddy 逐题验收。</p>
     <a class="hero-action" href="../docs/WorkBuddy经理试问.md">打开 40 道经理验收用例</a>
@@ -188,9 +188,9 @@ SEMANTIC_PORT=8767 uv run semantic-mcp --local-config .screct</code></pre>
             <tr><th scope="row"><code>query_otb</code> / <code>query_net_pickup</code></th><td>样本、PostgreSQL</td><td>同档线上与全店在手；同市场或全店的两档净差。</td></tr>
             <tr><th scope="row"><code>query_comparable_quotes</code></th><td>已配置报价表的 SQLite 样本</td><td>合成 CNY 锚价、首次可见时间及原币、不可订和条款排除。</td></tr>
             <tr><th scope="row"><code>query_operating_actuals</code> / <code>query_monthly_overview</code> / <code>query_last_year_same_period</code></th><td>PostgreSQL</td><td>静态经营实际（static_data 全店汇总，含收入、OCC、ADR、RevPAR）；页面口径月度概览与预算/预测/混合在手；去年同期对齐日数据。</td></tr>
-            <tr><th scope="row"><code>query_posted_prices</code></th><td>PostgreSQL</td><td>指定入住日本店与竞对 OTA 挂牌价、BAR 价（基础房型最低公开价）、竞对价格变化、高阶/低阶分层（低阶为低于本店 BAR 的竞对）及来源说明。</td></tr>
-            <tr><th scope="row"><code>query_strategy_dashboard</code></th><td>PostgreSQL</td><td>细分市场组在手、容量、相似日样本统计、模型/实证预测、满房任务及满房概率完整推导；限价配置与线上目标分离，另返回需求信号输入。</td></tr>
-            <tr><th scope="row"><code>query_revenue_moments</code></th><td>PostgreSQL</td><td>收益时刻信号、标记、日归因台账、结算价值汇总及生命周期说明；结算价值按满房溢价（raise）与低价多收（cut）分列 full_house_value 与 low_price_gain_value。低价多收指标公式为（当日线上散客进单量−基准散客售房数）×线上散客平均房价。</td></tr>
+            <tr><th scope="row"><code>query_posted_prices</code></th><td>PostgreSQL</td><td>指定入住日本店与竞对 OTA 挂牌价、BAR 价（基础房型最低公开价）、竞对价格变化与阈值告警（按门店阈值判定 high 涨价/lower 降价）、高阶/低阶分层（低阶为低于本店 BAR 的竞对）及来源说明。</td></tr>
+            <tr><th scope="row"><code>query_strategy_dashboard</code></th><td>PostgreSQL</td><td>细分市场组在手、容量、相似日样本统计、模型/实证预测（全店总量与细分市场之和分别返回并标注差值）、满房任务及满房概率完整推导；限价配置与线上目标分离，另返回需求信号输入。</td></tr>
+            <tr><th scope="row"><code>query_revenue_moments</code></th><td>PostgreSQL</td><td>收益时刻信号、标记、日归因台账、结算价值汇总、竞对价格变动告警及生命周期说明；结算价值按满房溢价（raise）与低价多收（cut）分列 full_house_value 与 low_price_gain_value。低价多收指标公式为（当日线上散客进单量−基准散客售房数）×线上散客平均房价。</td></tr>
             <tr><th scope="row"><code>query_traffic</code></th><td>PostgreSQL</td><td>OTA 平台流量观测原值解析与维度，缺采集返回 no_traffic_data。</td></tr>
             <tr><th scope="row"><code>query_pricing_decision</code></th><td>PostgreSQL</td><td>定价决策输入（触发条件、预测入住率、全店/细分市场组在手、竞对价差、满房线上散客进单目标）与定价经营结果（观测日 OTA 价格+线上散客进单数）。</td></tr>
             <tr><th scope="row"><code>query_team_orders</code></th><td>PostgreSQL</td><td>团队订单询价数据、预订数量、预订房型关联与状态；源表缺房型字段时标注 team_order_room_type_missing，置换房量为派生计算。</td></tr>

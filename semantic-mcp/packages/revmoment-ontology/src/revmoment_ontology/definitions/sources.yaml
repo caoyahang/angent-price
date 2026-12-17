@@ -82,7 +82,7 @@ tables:
     columns: [id, hotel_id, capture_date, target_date, sub_market_name, predicted_room_occupied, predicted_OCC, predicted_room_revenue, predicted_ADR, predicted_RevPAR, created_at, updated_at]
     timezone: default
     history: unknown
-    visibility: 同日模型总量留存行，可能后续覆盖，历史首见待核；含模型预测的收入与 OCC/ADR/RevPAR 字段。
+    visibility: 同日模型总量（_HOTEL_TOTAL_）与三市场行分别留存，可能来自不同采集批次或分别建模；近窗全店总量行会被实证同步覆盖；历史首见待核；含模型预测的收入与 OCC/ADR/RevPAR 字段。
     status: unverified
     owner: RevMoment
   - id: stay_empirical
@@ -90,7 +90,7 @@ tables:
     columns: [id, hotel_id, capture_date, target_date, sub_market_name, empirical_rooms, empirical_pickup, created_at, updated_at]
     timezone: default
     history: unknown
-    visibility: 实证原值及展示精度分别保留，历史首见待核。
+    visibility: 实证全店总量与三市场行分别留存，原值及展示精度（四舍五入）分别保留，历史首见待核。
     status: unverified
     owner: RevMoment
   - id: daily_pace
@@ -151,10 +151,10 @@ tables:
     owner: RevMoment
   - id: hotel_competitor_relation
     table: public.hotel_compet_relationship
-    columns: [id, hotel_id, compet_id, is_effect_relate, abs_val, day_type, update_time]
+    columns: [id, hotel_id, compet_id, is_effect_relate, abs_val, day_type, threshold_lc_price_ratio_upper, threshold_lc_price_ratio_lower, update_time]
     timezone: default
     history: unknown
-    visibility: 当前酒店竞对关系，is_effect_relate=true 参与竞对挂牌价与自动分层。
+    visibility: 当前酒店竞对关系，is_effect_relate=true 参与竞对挂牌价、自动分层与竞对价格变动告警；threshold_lc_price_ratio_upper/lower 为小数比例阈值（0.05 即 5%），单边未配置时告警回退默认 0.01（1%）。
     status: unverified
     owner: RevMoment
   - id: competitor_directory

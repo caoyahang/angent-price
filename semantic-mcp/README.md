@@ -95,14 +95,14 @@ PostgreSQL 按请求酒店调用 `query_stay_evidence`，返回指定留存档�
 PostgreSQL 业务库按指标 `routes` 另行公布以下只读工具，样本服务不公布：
 
 - `query_operating_actuals` / `query_monthly_overview` / `query_last_year_same_period`：静态经营实际取 `public.static_data` 全店汇总，返回售出房量、入住率、ADR、RevPAR 以及客房/餐饮/总收入（空字段保留缺项）；月度概览按页面口径汇总当月实际、预算、预测、混合在手、上月与去年同月；去年同期按 `historical_date_matching` 对齐（缺失时回退 ISO 同周同星期）。
-- `query_posted_prices`：本店挂牌价按 `hotel_basic_config.execution_price_source`（缺省 ctrip）选择来源，携程走 `etl.pricing` 最新采集、其他平台走 `platform_price` 最新批次；竞对挂牌价按页面口径关联有效竞对关系、取最近采集日并按竞对求平均，返回高阶/低阶分层及来源说明。
-- `query_strategy_dashboard`：返回细分市场组（线上散客/线下散客/团队/其他）在手、满房容量、相似日样本统计、模型与实证预测、满房任务和满房概率完整推导（模型/实证/旧版参考及选中原因）。v1 未含节假日常温分层与日型加权，已在 `assumptions` 中注明。
-- `query_revenue_moments`：返回收益时刻全链路（信号→打标→日归因台账→结算）数据、按抵达日汇总和生命周期说明；结算价值按满房溢价 `full_house_value` 与低价多收 `low_price_gain_value` 分列。低价多收公式为（当日线上散客进单量−基准散客售房数）×线上散客平均房价。
+- `query_posted_prices`：本店挂牌价按 `hotel_basic_config.execution_price_source`（缺省 ctrip）选择来源，携程走 `etl.pricing` 最新采集、其他平台走 `platform_price` 最新批次；竞对挂牌价按页面口径关联有效竞对关系、取最近采集日并按竞对求平均，返回高阶/低阶分层及来源说明；同时返回竞对价格变化（无阈值原始两批变化）与竞对价格变动告警（按 HRMS 阈值口径实时计算，涨价 high / 降价 lower）。
+- `query_strategy_dashboard`：返回细分市场组（线上散客/线下散客/团队/其他）在手、满房容量、相似日样本统计、模型与实证预测（全店总量与细分市场之和分别返回，并给出 `segment_sum_rooms`、`total_minus_segment_sum` 与一致性标记）、满房任务和满房概率完整推导（模型/实证/旧版参考及选中原因）。v1 未含节假日常温分层与日型加权，已在 `assumptions` 中注明。
+- `query_revenue_moments`：返回收益时刻全链路（信号→打标→日归因台账→结算）数据、按抵达日汇总、竞对价格变动告警和生命周期说明；结算价值按满房溢价 `full_house_value` 与低价多收 `low_price_gain_value` 分列。低价多收公式为（当日线上散客进单量−基准散客售房数）×线上散客平均房价。
 - `query_traffic`：返回 `platform_traffic` 文本原值解析（数值/百分比/排名文本）与维度清单，缺采集返回 `no_traffic_data`。
 
 指标 ID 与概念（细分市场组、线下散客、收益时刻、满房概率等）见 `list_ontology` 与 `describe`。新增质量标志与来源已登记在 `definitions/sources.yaml`、`quality_flags.yaml`。
 
-## 本体 0.9.3 与服务 0.3.0
+## 本体 0.9.4 与服务 0.3.0
 
 [首版验收、实库限制及复验参数](../docs/本体语义MCP首版验收.md) · [指标查询与路由](packages/revmoment-ontology/src/revmoment_ontology/catalog.py)
 

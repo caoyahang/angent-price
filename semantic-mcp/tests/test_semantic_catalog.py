@@ -87,6 +87,40 @@ def test_empirical_values_keep_market_and_rounding():
     assert (section.values["rooms"], section.values["display_rooms"]) == (142.5, 143)
 
 
+def test_prediction_returns_total_and_segment_sum_caliber():
+    rows = [
+        dict(sub_market_name="_HOTEL_TOTAL_", rooms=172, capture_date="2026-12-15T08:00:00"),
+        dict(sub_market_name="线上散客", rooms=93, capture_date="2026-12-16T08:00:00"),
+        dict(sub_market_name="线下散客", rooms=68, capture_date="2026-12-16T08:00:00"),
+        dict(sub_market_name="团队", rooms=12, capture_date="2026-12-16T08:00:00"),
+    ]
+    section = _prediction(rows, empirical=False, total_market="_HOTEL_TOTAL_",
+                          slot_end=datetime.fromisoformat("2026-12-16T14:00:00+08:00"))
+    values = section.values
+    assert values["rooms"] == 172
+    assert values["markets"] == {"online": 93, "offline": 68, "group": 12}
+    assert values["segment_sum"] == 173
+    assert values["total_minus_segment_sum"] == -1
+    assert values["total_segment_consistent"] is False
+    assert values["capture_date"] is None
+
+
+def test_forecast_dashboard_reports_segment_sum_difference():
+    from revmoment_ontology.strategy import _forecast
+    rows = [
+        dict(capture_date="2026-12-15", sub_market_name="_HOTEL_TOTAL_", rooms=172),
+        dict(capture_date="2026-12-16", sub_market_name="线上散客", rooms=93),
+        dict(capture_date="2026-12-16", sub_market_name="线下散客", rooms=68),
+        dict(capture_date="2026-12-16", sub_market_name="团队", rooms=12),
+    ]
+    forecast = _forecast(rows, "rooms")
+    assert forecast["total_rooms"] == 172
+    assert forecast["segment_sum_rooms"] == 173
+    assert forecast["total_minus_segment_sum"] == -1
+    assert forecast["total_segment_consistent"] is False
+    assert forecast["total_capture_date"] != forecast["segment_capture_date"]
+
+
 def test_source_discovery(ontology, engine):
     sources = list_ontology(ontology, engine, kind="source").matches
     assert {s["id"] for s in sources} >= {"tier_config", "competitor_directory", "posted_price", "inventory"}

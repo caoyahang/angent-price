@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import date, datetime
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -154,6 +155,12 @@ def _segment_scopes(conn, hotel_id: int) -> dict[str, list[str]]:
     }
 
 
+def _round_rooms(value: Any) -> int | None:
+    if value is None:
+        return None
+    return int(Decimal(str(value)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
 def _forecast(rows: list[dict], rooms_key: str) -> dict[str, Any] | None:
     if not rows:
         return None
@@ -171,14 +178,31 @@ def _forecast(rows: list[dict], rooms_key: str) -> dict[str, Any] | None:
     online = seg_values.get("线上散客")
     offline = seg_values.get("线下散客")
     team = seg_values.get("团队")
+    complete = all(value is not None for value in (online, offline, team))
+    segment_sum = (float(sum(Decimal(str(value)) for value in (online, offline, team)))
+                   if complete else None)
+    total_rooms = float(total_value) if total_value is not None else None
+    difference = (round(total_rooms - segment_sum, 4)
+                  if total_rooms is not None and segment_sum is not None else None)
     return {
-        "total_rooms": float(total_value) if total_value is not None else None,
+        "total_rooms": total_rooms,
+        "total_display_rooms": _round_rooms(total_value),
         "total_capture_date": clean(total_cap),
         "segment_capture_date": clean(seg_cap),
         "online_rooms": float(online) if online is not None else None,
         "offline_rooms": float(offline) if offline is not None else None,
         "team_rooms": float(team) if team is not None else None,
-        "complete": all(value is not None for value in (online, offline, team)),
+        "segment_sum_rooms": segment_sum,
+        "segment_sum_display_rooms": _round_rooms(segment_sum),
+        "complete": complete,
+        "total_minus_segment_sum": difference,
+        "total_segment_consistent": (difference == 0) if difference is not None else None,
+        "caliber": {
+            "total": "全店总量口径（_HOTEL_TOTAL_ 行，对应日历页面主数）；批次见 total_capture_date",
+            "segment_sum": "细分市场口径（线上散客+线下散客+团队三行之和）；批次见 segment_capture_date",
+            "note": "全店总量与细分市场分别建模且可能来自不同批次，不能互相替代；满房概率/线上任务使用分市场预测，"
+                    "预测入住率主口径使用所选预测的全店总量。",
+        },
     }
 
 
@@ -314,6 +338,9 @@ def query_strategy_dashboard(ontology: Ontology, engine: Engine, hotel_id: int, 
         "相似日取同 DBA（T-0 回退 T-1，即 T+1 提前期）、全店 OTB 在可售量±10% 内的历史已发生抵达日；样本不足 2 个时逐级放宽到 ±20%/±30%。",
         "v1 相似日未复刻页面的节假日池分层、日型分层与加权扩展，也未附带 price_at_dba 当时价。",
         "模型预测取 prediction_output 最新批次，实证预测取 prediction_empirical_output 最新批次；实证齐全且总量与模型偏差不超过总房量 15pp 时优先实证，否则用模型。",
+        "全店总量（_HOTEL_TOTAL_，对应日历页面主数）与线上/线下/团队三市场之和分别建模，可能来自不同批次或取整不完全一致；"
+        "返回 total_minus_segment_sum 与 total_segment_consistent，两口径不可互相替代。",
+        "满房概率与线上进单任务使用分市场预测（线上/线下/团队），预测入住率主口径使用所选预测的全店总量。",
         "实证概率口径统一使用可售量（与模型一致），而非页面旧批量分支的 total_rooms。",
         "酒店配置、分层名单、满房阈值均为当前快照，非历史版本。",
         "门店限价、线下抑制参数与繁忙日阈值仅作用价格边界或线下散客，与线上最终目标、满房线上散客进单目标数无关联，单独返回在 price_policy 中。",
@@ -480,6 +507,7 @@ def query_strategy_dashboard(ontology: Ontology, engine: Engine, hotel_id: int, 
         "legacy_probability": clean(legacy_prob),
         "online_pickup_mean": online_pickup_mean,
         "pickup_mean_total": pickup_mean_total,
+        "forecast_caliber": "segment_markets（线上散客+线下散客+团队），不使用全店总量替代",
         "formula": "probability=1 if online_task_remaining==0 else clamp(online_pickup_mean/online_task_remaining,0,1)",
         "note": "启发式参考概率：相似日实证线上进单均值 ÷ 满房目标扣除线下/团队预测与当前线上OTB后的线上任务；同时返回全部输入与推导，便于核对。",
     }
@@ -529,9 +557,10 @@ def query_strategy_dashboard(ontology: Ontology, engine: Engine, hotel_id: int, 
             },
             {
                 "id": "competitor_price_change",
-                "source": "query_posted_prices.competitor_price_changes",
+                "source": "query_posted_prices.competitor_price_changes / competitor_price_alerts",
                 "value": None,
-                "note": "竞争酒店公开市场价格变化需调用 query_posted_prices 获取 competitor_price_changes 字段；本工具不重复查询竞对价。",
+                "note": "竞争酒店公开市场价格变化需调用 query_posted_prices 获取 competitor_price_changes（原始两批变化）"
+                        "与 competitor_price_alerts（按门店阈值触发的涨价/降价告警）；本工具不重复查询竞对价。",
             },
         ],
         "definition": "需求强弱由进单节奏、需求预测数据和竞争酒店公开市场价格变化共同推断；门店限价与线下抑制配置不参与。",

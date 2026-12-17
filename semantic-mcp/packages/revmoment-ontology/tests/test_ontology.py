@@ -11,12 +11,12 @@ def ontology():
 
 
 def test_ontology_loads_and_references_resolve(ontology):
-    assert ontology.version == "0.9.3"
+    assert ontology.version == "0.9.4"
     assert {"hotel", "quote_observation", "team_order"} <= {e.id for e in ontology.entities}
     assert "rate_product" not in {e.id for e in ontology.entities}
     assert "price_pressure" not in {c.id for c in ontology.concepts}
     assert {"price_limit", "pricing_operating_result"} <= {c.id for c in ontology.concepts}
-    assert {"low_price_gain", "bar_price", "competitor_price_change",
+    assert {"low_price_gain", "bar_price", "competitor_price_change", "competitor_price_alert",
             "team_order_reserved_rooms", "predicted_occupancy_rate",
             "price_band_online_pickup_forecast"} <= {m.id for m in ontology.metrics}
     assert "breakeven_volume_lift" not in {m.id for m in ontology.metrics}

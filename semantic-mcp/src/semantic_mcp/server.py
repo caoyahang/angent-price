@@ -37,9 +37,9 @@ INSTRUCTIONS = (
     "先用 list_ontology 查当前服务的指标入口，describe 查依赖和来源。留存档仅供对账。只读酒店收益查询。用 query_otb 查询同档线上与全店在手，并核对历史可见性。"
     "有报价数据源时，用 query_comparable_quotes 核对指定产品、时点和币种的可比竞对报价。"
     "用 describe 查定义，get_entity 查酒店或旧决策。"
-    "PostgreSQL 业务库还可查静态经营实际、月度概览、去年同期、本店/竞对挂牌价与 BAR 价及竞对价格变化、"
-    "AI 策略仪表盘与满房概率推导、定价决策输入与定价经营结果（OTA 价格+线上散客进单数）、"
-    "团队订单（询价数据+预订数量+预订房型关联+状态）、收益时刻全链路（含低价多收口径），以及 OTA 平台流量。"
+    "PostgreSQL 业务库还可查静态经营实际、月度概览、去年同期、本店/竞对挂牌价与 BAR 价及竞对价格变化与阈值告警、"
+    "AI 策略仪表盘与满房概率推导（预测总量与细分市场之和分别建模并标注差值）、定价决策输入与定价经营结果（OTA 价格+线上散客进单数）、"
+    "团队订单（询价数据+预订数量+预订房型关联+状态）、收益时刻全链路（含低价多收口径与竞对价格变动告警），以及 OTA 平台流量。"
 )
 
 
@@ -181,7 +181,7 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
         def query_posted_prices(hotel_id: StrictInt, stay_date: str, platform: str | None = None,
                                 as_of: str | None = None,
                                 decision_id: str | None = None) -> PostedPricesResponse:
-            """查询指定入住日本店 OTA 挂牌价与竞对挂牌价（页面口径、高阶/低阶分层）；platform 为提示，as_of 为可选截止时点。"""
+            """查询指定入住日本店 OTA 挂牌价与竞对挂牌价（页面口径、高阶/低阶分层），含竞对价格变化（无阈值原始变化）与竞对价格变动告警（按门店阈值判定 high/lower）；platform 为提示，as_of 为可选截止时点。"""
             return invoke("query_posted_prices", PostedPricesResponse, domain.query_posted_prices,
                           ontology, engine, hotel_id=hotel_id, stay_date=stay_date, platform=platform,
                           as_of=as_of, decision_id=decision_id)
@@ -189,7 +189,7 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
         @mcp.tool(annotations=annotations)
         def query_strategy_dashboard(hotel_id: StrictInt, stay_date: str, anchor_date: str | None = None,
                                      decision_id: str | None = None) -> StrategyDashboardResponse:
-            """查询 AI 策略仪表盘：细分市场组在手、容量、相似日样本、模型/实证预测、满房目标与满房概率完整推导。"""
+            """查询 AI 策略仪表盘：细分市场组在手、容量、相似日样本、模型/实证预测（全店总量与细分市场之和分别返回并标注差值）、满房目标与满房概率完整推导。"""
             return invoke("query_strategy_dashboard", StrategyDashboardResponse, domain.query_strategy_dashboard,
                           ontology, engine, hotel_id=hotel_id, stay_date=stay_date, anchor_date=anchor_date,
                           decision_id=decision_id)
@@ -198,7 +198,7 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
         def query_revenue_moments(hotel_id: StrictInt, arrival_date: str | None = None,
                                   start_date: str | None = None, end_date: str | None = None,
                                   decision_id: str | None = None) -> RevenueMomentsResponse:
-            """查询收益时刻数据与运行机制（信号→打标→日归因→结算）：支持单日或区间，含标记、台账、价值汇总与生命周期说明。"""
+            """查询收益时刻数据与运行机制（信号→打标→日归因→结算）：支持单日或区间，含标记、台账、价值汇总、竞对价格变动告警与生命周期说明。"""
             return invoke("query_revenue_moments", RevenueMomentsResponse, domain.query_revenue_moments,
                           ontology, engine, hotel_id=hotel_id, arrival_date=arrival_date,
                           start_date=start_date, end_date=end_date, decision_id=decision_id)
@@ -217,7 +217,7 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
         @mcp.tool(annotations=annotations)
         def query_pricing_decision(hotel_id: StrictInt, stay_date: str, anchor_date: str | None = None,
                                    decision_id: str | None = None) -> PricingDecisionResponse:
-            """查询定价决策输入与定价经营结果：触发条件、预测入住率、全店/细分市场组在手、竞对价差、满房线上散客进单目标，以及观测日 OTA 价格+线上散客进单数。"""
+            """查询定价决策输入与定价经营结果：触发条件、预测入住率（分子取全店总量并附细分市场之和口径）、全店/细分市场组在手、竞对价差、满房线上散客进单目标，以及观测日 OTA 价格+线上散客进单数。"""
             return invoke("query_pricing_decision", PricingDecisionResponse, domain.query_pricing_decision,
                           ontology, engine, hotel_id=hotel_id, stay_date=stay_date,
                           anchor_date=anchor_date, decision_id=decision_id)
