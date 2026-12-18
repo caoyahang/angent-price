@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>定价 Agent 多 Skill 架构说明</title>
+<style>
+  :root {
+    --ink: #1f2937; --muted: #6b7280; --line: #e5e7eb; --bg: #ffffff; --soft: #f7f8fa;
+    --tag: #2563eb; --tag-bg: #eff6ff; --price: #7c3aed; --price-bg: #f5f3ff;
+    --review: #0f766e; --review-bg: #ecfdf5; --sys: #b45309; --sys-bg: #fffbeb;
+    --warn: #b91c1c; --warn-bg: #fef2f2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--soft); color: var(--ink);
+         font: 15px/1.7 -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+  .page { max-width: 1080px; margin: 0 auto; padding: 48px 40px 80px; background: var(--bg); }
+  header { border-bottom: 3px solid var(--ink); padding-bottom: 20px; margin-bottom: 36px; }
+  header h1 { margin: 0 0 8px; font-size: 30px; letter-spacing: .5px; }
+  header p { margin: 4px 0; color: var(--muted); }
+  h2 { font-size: 21px; margin: 48px 0 16px; padding-left: 12px; border-left: 5px solid var(--ink); }
+  h3 { font-size: 16px; margin: 28px 0 10px; }
+  p { margin: 8px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 9px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; white-space: nowrap; }
+  code { background: var(--soft); padding: 1px 6px; border-radius: 4px; font-size: 13px;
+         font-family: Menlo, Consolas, monospace; }
+  pre { background: #1f2937; color: #e5e7eb; padding: 16px 20px; border-radius: 8px; overflow-x: auto;
+        font: 13px/1.6 Menlo, Consolas, monospace; }
+  .lead { font-size: 16px; }
+  .box { border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; margin: 16px 0; background: var(--bg); }
+  .warn { border-color: #fecaca; background: var(--warn-bg); }
+  .warn h3 { margin-top: 0; color: var(--warn); }
+  .warn ol { margin: 8px 0 0; padding-left: 22px; }
+  .warn li { margin: 6px 0; }
+  ul { padding-left: 22px; margin: 8px 0; }
+  li { margin: 4px 0; }
+
+  /* 架构图 */
+  .arch { border: 1px solid var(--line); border-radius: 12px; padding: 22px; background: var(--soft); margin: 16px 0; }
+  .layer { border-radius: 10px; padding: 12px 16px; text-align: center; font-weight: 600; }
+  .layer small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  .arrow { text-align: center; color: var(--muted); font-size: 18px; line-height: 1.3; margin: 4px 0; }
+  .skills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .skill { border-radius: 10px; padding: 14px 16px; border: 1px solid transparent; text-align: left; }
+  .skill h4 { margin: 0 0 6px; font-size: 16px; }
+  .skill ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+  .skill li { margin: 2px 0; }
+  .tag { border-color: #bfdbfe; background: var(--tag-bg); }
+  .tag h4 { color: var(--tag); }
+  .price { border-color: #ddd6fe; background: var(--price-bg); }
+  .price h4 { color: var(--price); }
+  .review { border-color: #a7f3d0; background: var(--review-bg); }
+  .review h4 { color: var(--review); }
+  .skills.four { grid-template-columns: repeat(4, 1fr); }
+  .profile { border-color: #fde68a; background: #fffbeb; }
+  .profile h4 { color: #b45309; }
+  .pill.f { background: #fffbeb; color: #b45309; }
+  .sys { background: var(--sys-bg); color: #92400e; border: 1px solid #fde68a; }
+  .shared { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .shared .layer { background: #fff; border: 1px solid var(--line); color: var(--ink); font-weight: 500; }
+  .loop { text-align: center; color: var(--review); font-size: 13px; margin-top: 8px; }
+
+  /* 时间轴 */
+  .timeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; margin: 24px 0 8px; }
+  .node { position: relative; padding: 0 10px; text-align: center; }
+  .node::before { content: ""; position: absolute; top: 11px; left: 0; right: 0; height: 3px; background: var(--line); }
+  .node:first-child::before { left: 50%; }
+  .node:last-child::before { right: 50%; }
+  .dot { position: relative; display: inline-block; width: 24px; height: 24px; border-radius: 50%;
+         background: #fff; border: 3px solid var(--ink); z-index: 1; }
+  .node.t .dot { border-color: var(--tag); } .node.p .dot { border-color: var(--price); }
+  .node.r .dot { border-color: var(--review); }
+  .node b { display: block; margin-top: 6px; }
+  .node span { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  .tl-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); padding: 0 6px; }
+  .pill { display: inline-block; border-radius: 999px; padding: 0 9px; font-size: 12px; margin-right: 4px; }
+  .pill.t { background: var(--tag-bg); color: var(--tag); }
+  .pill.p { background: var(--price-bg); color: var(--price); }
+  .pill.r { background: var(--review-bg); color: var(--review); }
+  @media (max-width: 760px) {
+    .page { padding: 28px 18px; }
+    .skills, .skills.four, .shared { grid-template-columns: 1fr; }
+    .timeline { grid-template-columns: 1fr; gap: 14px; }
+    .node::before { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <h1>定价 Agent 多 Skill 架构说明</h1>
+  <p>四个 skill 的分工、调用方式、共享数据和接入事项</p>
+  <p>2026 年 12 月 17 日 · 配套文件：hotel-profile-skill-deepseek、hotel-pricing-skill-deepseek、revmoment-tagging-skill-deepseek、revmoment-review-skill-deepseek</p>
+</header>
+
+<p class="lead">定价 agent 由四个 skill 组成：<b>酒店经营画像</b>每月描绘这家酒店的经营特点，作为定价的方向依据；<b>收益时刻打标</b>判断一个入住日期有没有超值收益机会；<b>定价</b>负责推荐价格并在打标后持续盯盘；<b>收益时刻总结</b>在入住日期过完后复盘成败和多赚了多少钱。四个 skill 互不调用，由系统的调度层按时间表分别调用，彼此只通过数据传递。</p>
+
+<h2>一、整体结构</h2>
+
+<div class="arch">
+  <div class="layer sys">调度层（系统程序）
+    <small>按时间表触发调用 · 组装数据包 · 运行校验程序 · 把通过校验的结果写回数据库</small>
+  </div>
+  <div class="arrow">↓ 组装数据包 &nbsp;&nbsp; ↑ 输出 JSON，经校验程序检查</div>
+  <div class="skills four">
+    <div class="skill profile">
+      <h4>酒店经营画像 skill</h4>
+      <ul>
+        <li>每月 1 日运行一次</li>
+        <li>程序算出四块画像数据</li>
+        <li>AI 写出结论和总结</li>
+      </ul>
+    </div>
+    <div class="skill tag">
+      <h4>收益时刻打标 skill</h4>
+      <ul>
+        <li>判断标识：满房溢价、低价多收、无标识</li>
+        <li>每天复检已打标的日期，可撤销</li>
+        <li>锁定标识基准价格</li>
+      </ul>
+    </div>
+    <div class="skill price">
+      <h4>定价 skill（含盯盘）</h4>
+      <ul>
+        <li>读取标识，决定向上破价、向下破价或维持常规</li>
+        <li>打标后每次触发都做盯盘判断</li>
+        <li>输出推荐价格和调整记录</li>
+      </ul>
+    </div>
+    <div class="skill review">
+      <h4>收益时刻总结 skill</h4>
+      <ul>
+        <li>判定成功或失败</li>
+        <li>读取或核算超额收益</li>
+        <li>写归因结论和案例记忆</li>
+      </ul>
+    </div>
+  </div>
+  <div class="arrow">↓ 写入 &nbsp;&nbsp; ↑ 读取</div>
+  <div class="shared">
+    <div class="layer">抵达日档案<small>每个酒店、每个抵达日一条：当前标识、基准价格、标识变更记录、价格调整记录</small></div>
+    <div class="layer">案例库<small>总结 skill 写入的案例记忆，供打标参考相似案例</small></div>
+    <div class="layer">参数表<small>阈值和每家酒店的配置项，放在各自的 07 或 08 参数文件中</small></div>
+  </div>
+  <div class="arrow">↑ 取数</div>
+  <div class="layer sys">数据来源
+    <small>数据库与 PMS：预测入住率、满房概率、pace、在手订单、实际入住 &nbsp;·&nbsp; OTA 与竞对价格采集 &nbsp;·&nbsp; 系统小模型：满房溢价的超额收益</small>
+  </div>
+  <div class="loop">案例库形成闭环：打标参考 → 定价执行 → 总结归档 → 新案例进入案例库 → 供下一次打标参考</div>
+</div>
+
+<h2>二、四个 skill 的分工</h2>
+
+<table>
+  <tr><th>项目</th><th>酒店经营画像</th><th>收益时刻打标</th><th>定价（含盯盘）</th><th>收益时刻总结</th></tr>
+  <tr><th>什么时候被调用</th><td>每月 1 日，每家酒店一次</td><td>每家酒店每天一轮，在当天第一轮定价之前</td><td>按距抵达日天数定时触发；时段内竞对价格变化超过阈值时额外触发</td><td>抵达日过完后的第二天，每个抵达日一次</td></tr>
+  <tr><th>处理范围</th><td>这家酒店过去一年和上月的经营数据</td><td>距抵达 0 至 30 天的全部抵达日</td><td>距抵达 0 至 90 天的抵达日</td><td>抵达日当天带标识、且至少有一次调价被采纳的日期</td></tr>
+  <tr><th>读取什么</th><td>年度和上月的入住率、平均房价、RevPAR、客源结构、竞对价格、提前下单天数分布</td><td>预测入住率、满房概率、pace 进度、在手订单、高阶竞对价格变化、多收基准、相似案例</td><td>标识、经营数据、竞对价格、相似日数据；盯盘时另读基准价格、调整轮数、观测窗口内的进单量</td><td>标识、基准价格、标识变更记录、价格时段、实际入住结果、满房溢价的超额收益（小模型结果）</td></tr>
+  <tr><th>输出什么</th><td>四块画像数据（年度经营、上月经营、竞争态势、周期特征）、四条结论、一段给定价 agent 的总结</td><td>标识、标识基准价格、供需结论、证据快照、动作（打标、维持、撤销、无变化）</td><td>推荐价格、是否推送；盯盘时另输出盯盘结论和下一步动作</td><td>成功或失败、超额收益、归因结论、案例记忆</td></tr>
+  <tr><th>不算什么</th><td>不推荐价格；画像数据由程序计算，AI 只写结论</td><td>不定价，不判断调价对错</td><td>不判定最终成败，不核算总收益</td><td>不评估每一轮调整的对错，不产生"错失"和采纳率</td></tr>
+  <tr><th>校验清单</th><td>计算和校验各由一个程序完成，退出码为 0 才发布</td><td>13 项</td><td>13 项，提供数据包时另加 1 项数据一致性检查</td><td>12 项</td></tr>
+  <tr><th>模拟案例</th><td>3 个，数值取自计算程序的真实输出</td><td>9 个</td><td>6 个，其中 2 个是盯盘案例</td><td>9 个</td></tr>
+</table>
+
+<h2>三、一个抵达日的完整流转</h2>
+
+<div class="tl-label"><span>距抵达 30 天</span><span>距抵达 2 天</span><span>抵达日 T+0</span><span>次日</span></div>
+<div class="timeline">
+  <div class="node t"><span class="dot"></span><b>打标</b><span><span class="pill t">打标 skill</span>条件齐全时打上标识，锁定基准价格</span></div>
+  <div class="node p"><span class="dot"></span><b>定价与盯盘</b><span><span class="pill p">定价 skill</span>每天一到三次触发，带标识的日期按标识方向调价，并做盯盘判断</span></div>
+  <div class="node t"><span class="dot"></span><b>每日复检</b><span><span class="pill t">打标 skill</span>条件不再成立时撤销标识，之后条件恢复可重新打标</span></div>
+  <div class="node"><span class="dot"></span><b>抵达日结束</b><span>入住数据结清，小模型算出满房溢价的超额收益</span></div>
+  <div class="node r"><span class="dot"></span><b>总结</b><span><span class="pill r">总结 skill</span>判成败、记金额、写归因和案例记忆</span></div>
+</div>
+
+<h3>标识的两种方向</h3>
+<table>
+  <tr><th>标识</th><th>打标时的条件</th><th>定价 skill 的动作</th><th>总结时的成功标准</th></tr>
+  <tr><th>满房溢价</th><td>预测达到满房标准、满房概率大于 90%、pace 进度大于 80%、高阶竞对价格连续两次抬升，四条同时满足</td><td>向上破价；观测窗口 6 到 8 小时；最多调整 5 轮，累计涨幅不超过 20%，距入住不到 12 小时停止</td><td>实际入住率达到酒店配置的满房标准</td></tr>
+  <tr><th>低价多收</th><td>预测入住率超过 60% 且未达满房标准、系统判定降价有效</td><td>向下破价；观测窗口 24 小时；累计降幅不超过 15%，竞对跟降就停</td><td>公开市场散客入住房间数超过过去一年同一星期的均值，且入住率大于 60%</td></tr>
+  <tr><th>无标识</th><td>条件不齐，或数据缺失</td><td>维持常规价格；距抵达 31 至 90 天的日期也按无标识处理</td><td>不总结</td></tr>
+</table>
+
+<h2>四、调度层的运行顺序</h2>
+
+<h3>每月一次：更新画像</h3>
+<p>每月 1 日，系统取出这家酒店的经营数据，由画像 skill 的计算程序算出画像数据，再由 AI 写出结论和总结。结论和总结放进定价 agent 的系统提示词，作为整个月定价的方向依据，用于三处：判断日期属于旺季、淡季、平日、周末还是假日；理解价差带的取舍；参考不同提前天数下的进单。画像数据不用于相似日筛选。</p>
+
+<h3>每天的操作</h3>
+
+<ol>
+  <li><b>第一轮定价之前</b>，对每家酒店、距抵达 0 至 30 天的每个抵达日各调用一次打标 skill。把标识、基准价格和一条变更记录写回档案。</li>
+  <li><b>按定价触发时点</b>调用定价 skill：距抵达 0 至 1 天每天一次，2 至 7 天每天三次，8 至 30 天每天一次，31 至 90 天每周一次。数据包里放入档案中的当前标识。距抵达 0 至 30 天的日期在定价时段（默认 7–22 点）内检测到竞对价格变化超过阈值（默认变化 ≥1% 且 ≥5 元，距上次任意定价 ≥60 分钟，每日期每日最多 3 次）时，调度层额外触发一次定价；已到定时时点的日期由定时定价覆盖，不重复触发。</li>
+  <li><b>调价被采纳并实际执行后</b>，把执行价格记入该抵达日的价格调整记录，供盯盘和总结使用。</li>
+  <li><b>每天处理前一天过完的抵达日</b>：先由系统小模型算出满房溢价的超额收益，再对总结范围内的日期各调用一次总结 skill，把结果写入总结记录和案例库。</li>
+</ol>
+
+<p>四个 skill 的输出都先经过校验，全部通过才写入数据库；不通过时要求模型重新输出。画像 skill 另有一个计算程序，在调用 AI 之前先算出画像数据。这一步由调度层执行，定价、打标、总结三个 skill 的校验命令如下：</p>
+
+<pre>python3 scripts/validate_output.py --output 模型输出.json --input 数据包.json
+退出码：0 全部通过　1 有不通过项　2 输入无法解析</pre>
+
+<h2>五、文件夹内容</h2>
+
+<pre>定价agent/
+├── 定价Agent多Skill架构说明.html        本文档
+├── hotel-profile-skill-deepseek/         酒店经营画像 skill（每月一次）
+│   ├── README.md
+│   ├── 01_主提示词.md
+│   ├── 02_规则_数据与计算.md
+│   ├── 03_输出格式与校验.md
+│   ├── 04_案例.md
+│   ├── 05_参数表.md
+│   ├── scripts/compute_profile.py        画像数据计算程序
+│   ├── scripts/validate_profile.py       画像校验程序
+│   └── tests/                            模拟数据包生成与自测
+├── hotel-pricing-skill-deepseek/         定价 skill（含盯盘）
+│   ├── README.md
+│   ├── 酒店定价skill_完整版.md           接入时直接取用
+│   ├── 01_主提示词.md
+│   ├── 02～03_规则_触发、定价决策.md
+│   ├── 04_规则_收益核算.md
+│   ├── 05_输出格式与校验.md
+│   ├── 06_案例.md
+│   ├── 07_参数表.md
+│   ├── 08_收益时刻标识_另行规划.md       标识规则，供接口对齐，不放进定价提示词
+│   ├── 09_规则_收益时刻盯盘_补充.md
+│   ├── scripts/validate_output.py
+│   └── tests/test_validate.py
+├── revmoment-tagging-skill-deepseek/     收益时刻打标 skill
+│   ├── README.md
+│   ├── 收益时刻打标skill_完整版.md
+│   ├── 01_主提示词.md
+│   ├── 02～04_规则_数据读取、标识判定、复检与撤销.md
+│   ├── 05_输出格式与校验.md
+│   ├── 06_案例.md
+│   ├── 07_参数表.md
+│   ├── scripts/validate_output.py、build_full.py
+│   └── tests/test_validate.py
+└── revmoment-review-skill-deepseek/      收益时刻总结 skill
+    ├── README.md
+    ├── 收益时刻总结skill_完整版.md
+    ├── 01_主提示词.md
+    ├── 02～05_规则_数据读取、成败判定、超额收益与校验、归因与案例记忆.md
+    ├── 06_输出格式与校验.md
+    ├── 07_案例.md
+    ├── 08_参数表.md
+    ├── scripts/validate_output.py、build_full.py
+    └── tests/test_validate.py</pre>
+
+<p>各 skill 的详细说明见对应的 README：
+<a href="hotel-profile-skill-deepseek/README.md">画像 skill 说明</a> ·
+<a href="hotel-pricing-skill-deepseek/README.md">定价 skill 说明</a> ·
+<a href="revmoment-tagging-skill-deepseek/README.md">打标 skill 说明</a> ·
+<a href="revmoment-review-skill-deepseek/README.md">总结 skill 说明</a>。
+每个 skill 的完整版文件是按拼装顺序合并的独立提示词，其中标注"系统提示词"的部分放在系统提示词，其余规则文件和数据包放在用户消息。</p>
+
+<h2>六、接入前要统一的事项</h2>
+
+<div class="box warn">
+  <h3>三项待处理</h3>
+  <ol>
+    <li><b>标识基准价格的口径（已统一）。</b>统一为最后一次打标时本酒店的 OTA 执行价格：打标 skill 在动作为打标时按本次 OTA 现行价格锁定（撤销后重新打标同样按本次价格重新锁定），总结 skill 以数据包里的值为准。</li>
+    <li><b>数据库字段名尚未提供。</b>各 skill 的数据包和输出中的字段名都是暂定的（如 <code>moment_flag</code>、<code>moment_base_price</code>），接入时要替换为数据库中的实际名称。标识在模型和数据包中用中文取值，写入数据库时转换为 <code>full_house_premium</code>、<code>low_price_volume</code>、<code>none</code>。</li>
+    <li><b>定价、打标、总结三个 skill 还没有用真实数据运行过。</b>这三个 skill 的案例都是虚构数据，校验程序的自测已通过，但需要用真实酒店数据和真实模型输出回测。满房溢价超额收益由系统小模型计算，其结果结构（金额加各分量）是暂定的，接入时要对齐。</li>
+  </ol>
+</div>
+
+<h3>各 skill 中整理时补写的内容</h3>
+<p>规则卡没有写到可执行的粒度，编制 skill 时补写了一些细则，分别列在各 skill 的参数文件或 README 末尾，请按实际运行效果调整：画像 skill 见 README 第五节，定价 skill 见 README 第六节，打标 skill 见 <code>07_参数表.md</code> 第五节，总结 skill 见 <code>08_参数表.md</code> 第六节。</p>
+
+</div>
+</body>
+</html>
