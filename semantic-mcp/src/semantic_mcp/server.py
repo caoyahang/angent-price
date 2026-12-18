@@ -241,11 +241,13 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
         @register
         def query_revenue_moments(hotel_id: StrictInt, arrival_date: str | None = None,
                                   start_date: str | None = None, end_date: str | None = None,
+                                  compact: bool = True,
                                   decision_id: str | None = None) -> RevenueMomentsResponse:
-            """查询收益时刻数据与运行机制（信号→打标→日归因→结算）：支持单日或区间，含标记、台账、价值汇总、竞对价格变动告警与生命周期说明。"""
+            """查询收益时刻数据与运行机制（信号→打标→日归因→结算）：支持单日或区间，含标记、台账、价值汇总、竞对价格变动告警与生命周期说明。compact 默认 true：仅保留 signal_type 非空信号并截断长文本，避免超长响应被截断；需要完整台账/原文时传 compact=false。"""
             return invoke("query_revenue_moments", RevenueMomentsResponse, domain.query_revenue_moments,
                           ontology, engine, hotel_id=hotel_id, arrival_date=arrival_date,
-                          start_date=start_date, end_date=end_date, decision_id=decision_id)
+                          start_date=start_date, end_date=end_date, compact=compact,
+                          decision_id=decision_id)
 
         @register
         def query_traffic(hotel_id: StrictInt, target_date: str | None = None, platform: str | None = None,

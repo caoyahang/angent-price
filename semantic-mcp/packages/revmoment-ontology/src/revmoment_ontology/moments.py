@@ -138,6 +138,96 @@ def _maybe_json(value: Any) -> Any:
     return value
 
 
+def _clip(value: Any, limit: int) -> Any:
+    if isinstance(value, str) and len(value) > limit:
+        return value[:limit] + "…"
+    return value
+
+
+COMPACT_SIGNAL_CAP = 30
+COMPACT_MOMENT_CAP = 30
+
+
+def _compact_projection(value: Any) -> Any:
+    data = _maybe_json(value)
+    if not isinstance(data, dict):
+        return _clip(data, 80)
+    out: dict[str, Any] = {}
+    for key, item in data.items():
+        if isinstance(item, (int, float, bool)) or item is None:
+            out[key] = item
+        elif isinstance(item, str):
+            out[key] = _clip(item, 40)
+        elif isinstance(item, dict):
+            numeric = {k: v for k, v in item.items()
+                       if isinstance(v, (int, float, bool)) or v is None}
+            if numeric:
+                out[key] = numeric
+    return out
+
+
+def _compact_evidence(value: Any) -> Any:
+    data = _maybe_json(value)
+    if isinstance(data, dict) and isinstance(data.get("cited"), list):
+        return {"cited": [_clip(str(item), 60) for item in data["cited"][:1]]}
+    if isinstance(data, (dict, list)):
+        return data
+    return _clip(data, 80)
+
+
+def _compact_signal_rows(signals: list[dict]) -> tuple[list[dict], dict[str, int]]:
+    meaningful = [row for row in signals
+                  if str(row.get("signal_type") or "").strip().lower() not in {"", "none", "null"}]
+    meaningful.sort(key=lambda row: (str(row.get("target_date") or ""),
+                                     str(row.get("capture_date") or "")), reverse=True)
+    kept = meaningful[:COMPACT_SIGNAL_CAP]
+    compacted = []
+    for row in kept:
+        compacted.append({
+            "id": row.get("id"),
+            "target_date": clean(row.get("target_date")),
+            "capture_date": clean(row.get("capture_date")),
+            "signal_type": row.get("signal_type"),
+            "direction": row.get("direction"),
+            "suggested_action": _clip(row.get("suggested_action"), 60),
+            "projection": _compact_projection(row.get("projection")),
+            "evidence": _compact_evidence(row.get("evidence")),
+            "confidence": row.get("confidence"),
+            "reasoning": _clip(row.get("reasoning"), 60),
+            "review_status": row.get("review_status"),
+            "rule_verdict": row.get("rule_verdict"),
+        })
+    return compacted, {
+        "omitted_none": len(signals) - len(meaningful),
+        "omitted_cap": max(0, len(meaningful) - len(kept)),
+    }
+
+
+def _compact_low_price_gain(low_price_gain: dict[str, Any]) -> dict[str, Any]:
+    compacted = {key: value for key, value in low_price_gain.items()
+                 if key not in {"markers", "signals"}}
+    compacted["markers"] = [
+        {key: row.get(key) for key in ("id", "arrival_date", "marker_type", "status",
+                                       "anchor_ota_price", "ota_platform", "marked_at")}
+        for row in (low_price_gain.get("markers") or [])[:10]
+    ]
+    compacted["signals"] = [
+        {
+            "signal_id": row.get("signal_id"),
+            "target_date": row.get("target_date"),
+            "capture_date": row.get("capture_date"),
+            "projection": _compact_projection(row.get("projection")),
+        }
+        for row in (low_price_gain.get("signals") or [])[:10]
+    ]
+    compacted["compact"] = True
+    return compacted
+
+
+def _cap_rows(rows: list[dict], limit: int) -> list[dict]:
+    return rows[:limit]
+
+
 def _low_price_gain(signals: list[dict], markers: list[dict]) -> dict[str, Any]:
     lp_signals = [row for row in signals
                   if str(row.get("signal_type") or "").lower() in {"low_price_volume", "low_price_gain"}]
@@ -173,7 +263,7 @@ def _low_price_gain(signals: list[dict], markers: list[dict]) -> dict[str, Any]:
 
 def query_revenue_moments(ontology: Ontology, engine: Engine, hotel_id: int,
                           arrival_date: str | None = None, start_date: str | None = None,
-                          end_date: str | None = None) -> RevenueMomentsResult:
+                          end_date: str | None = None, compact: bool = False) -> RevenueMomentsResult:
     hotel = require_hotel(engine, hotel_id)
     single = None
     start = end = None
@@ -320,14 +410,42 @@ def query_revenue_moments(ontology: Ontology, engine: Engine, hotel_id: int,
     if low_price_gain["signal_count"] or low_price_gain["marker_count"]:
         flags.append("price_band_forecast_unavailable")
     flags = list(dict.fromkeys(flags))
+    if compact:
+        compact_signals, omitted = _compact_signal_rows(signals)
+        compact_note = ("compact 模式：signals 仅保留 signal_type 非空信号并截断 reasoning/evidence/"
+                        "suggested_action/projection 等长文本")
+        if omitted["omitted_none"]:
+            compact_note += f"；已省略 {omitted['omitted_none']} 条 signal_type=none"
+        if omitted["omitted_cap"]:
+            compact_note += f"；按 target_date/capture_date 倒序仅保留最近 {COMPACT_SIGNAL_CAP} 条非空信号，另有 {omitted['omitted_cap']} 条省略"
+        compact_note += "；完整数据请传 compact=false。"
+        notes.append(compact_note)
+        sorted_moments = sorted(moments, key=lambda row: str(row.get("arrival_date") or ""), reverse=True)
+        if len(sorted_moments) > COMPACT_MOMENT_CAP:
+            notes.append(f"compact 模式：moments 按 arrival_date 倒序仅保留最近 {COMPACT_MOMENT_CAP} 条（共 {len(sorted_moments)} 条，汇总见 summary/by_arrival_date）。")
+        moments_out = _cap_rows(clean(sorted_moments), COMPACT_MOMENT_CAP)
+        markers_out = _cap_rows(clean(markers), 30)
+        signals_out = compact_signals
+        overrides_out = _cap_rows(clean(overrides), 30)
+        ledger_out = _cap_rows(clean(ledger), 20)
+        alerts_out = _cap_rows(clean(alerts), 30)
+        low_price_gain_out = _compact_low_price_gain(low_price_gain)
+    else:
+        moments_out = clean(moments)
+        markers_out = clean(markers)
+        signals_out = clean(signals)
+        overrides_out = clean(overrides)
+        ledger_out = clean(ledger)
+        alerts_out = clean(alerts)
+        low_price_gain_out = low_price_gain
     return RevenueMomentsResult(
         hotel_id=hotel_id, hotel_name=hotel["hotel_name"], start_date=start, end_date=end,
         arrival_date=single, summary=summary, by_arrival_date=by_day,
-        moments=clean(moments), markers=clean(markers), signals=clean(signals),
-        overrides=clean(overrides), ledger=clean(ledger), ledger_summary=ledger_summary,
-        competitor_price_alerts=clean(alerts),
+        moments=moments_out, markers=markers_out, signals=signals_out,
+        overrides=overrides_out, ledger=ledger_out, ledger_summary=ledger_summary,
+        competitor_price_alerts=alerts_out,
         competitor_price_alert_summary=clean(alerts_summary),
-        low_price_gain=low_price_gain, lifecycle=LIFECYCLE, notes=notes,
+        low_price_gain=low_price_gain_out, lifecycle=LIFECYCLE, notes=notes,
         ontology_version=ontology.version,
         quality_flags=flags, quality_notes=[*ontology.flag_notes(flags), *notes],
     )
