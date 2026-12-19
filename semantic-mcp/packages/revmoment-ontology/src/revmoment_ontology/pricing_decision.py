@@ -104,8 +104,10 @@ def query_pricing_decision(ontology: Ontology, engine: Engine, hotel_id: int, st
     bar_price = posted.bar_price.get("value") if posted.bar_price else None
     tier1_prices = [row["price"] for row in posted.competitors if row.get("tier") == "tier1"]
     tier2_prices = [row["price"] for row in posted.competitors if row.get("tier") == "tier2"]
+    all_prices = [row["price"] for row in posted.competitors if row.get("price") is not None]
     high_min = min(tier1_prices) if tier1_prices else None
     low_max = max(tier2_prices) if tier2_prices else None
+    comp_avg = round(sum(all_prices) / len(all_prices), 2) if all_prices else None
     gap_high = round(own_price - high_min, 2) if own_price is not None and high_min is not None else None
     gap_low = round(own_price - low_max, 2) if own_price is not None and low_max is not None else None
     competitor_price_gap = {
@@ -113,13 +115,32 @@ def query_pricing_decision(ontology: Ontology, engine: Engine, hotel_id: int, st
         "bar_price": bar_price,
         "high_tier_min_comparable_price": high_min,
         "low_tier_max_comparable_price": low_max,
+        "competitor_avg_price": comp_avg,
+        "high_tier_competitor_prices": sorted(round(p, 2) for p in tier1_prices),
+        "low_tier_competitor_prices": sorted(round(p, 2) for p in tier2_prices),
+        "unassigned_competitors": [row.get("compet_hotel_name") for row in posted.competitors
+                                   if row.get("tier") == "unassigned"],
         "gap_vs_high_tier": gap_high,
         "gap_vs_low_tier": gap_low,
         "tier1_competitors": posted.tier1,
         "tier2_competitors": posted.tier2,
         "tier_source": posted.tier_source,
-        "definition": "本店 OTA 公开价 − 高阶竞对最低可比价 / 低阶（低于本店 BAR 价）竞对最高可比价。",
-        "note": "低阶竞对指公开报价低于本店公开价（基础房型最低公开价 BAR 价）的竞对；当前分层名单与配置非历史版本。",
+        "reference_band": {
+            "low_reference": low_max,
+            "high_reference": high_min,
+            "competitor_avg_price": comp_avg,
+            "is_hard_limit": False,
+            "note": "高阶最低价 / 低阶最高价只是价格带参考锚，不是硬性锁死区间；定价可在护栏内突破或灵活试探。",
+        },
+        "flexibility": {
+            "single_step_up_cap": round(own_price * 1.05, 2) if own_price is not None else None,
+            "down_floor_formula": "max(低阶竞对最高价 × 90%, 标识基准价 × 85%)；两者都缺时 OTA 现行价 × 90%",
+            "down_floor_from_tier": round(low_max * 0.9, 2) if low_max is not None else None,
+            "allowed_flexible_actions": ["向下试探", "向上试探"],
+            "note": "无标识等时刻可依据供需与相似日增量进单统计在护栏内向上/向下试探；突破价差带需写明依据。",
+        },
+        "definition": "本店 OTA 公开价 − 高阶竞对最低可比价 / 低阶竞对最高可比价；分层优先取 tiered_anchor_config 配置名单，缺失时按竞对价高于/低于本店公开价自动分层。",
+        "note": "低阶竞对指公开报价低于本店公开价（基础房型最低公开价 BAR 价）的竞对；当前分层名单与配置非历史版本；分层价仅作参考锚，不是硬性边界。",
     }
 
     derivation = strategy.derivation
@@ -201,7 +222,7 @@ def query_pricing_decision(ontology: Ontology, engine: Engine, hotel_id: int, st
     flags = list(dict.fromkeys(flags))
     notes = [
         "触发条件取当前门店配置 threshold_table，非历史版本；门店限价/线下抑制配置与线上最终目标无关联。",
-        "竞对价差按本店 OTA 公开价与高阶最低/低阶最高划分组价差；低阶竞对定义为报价低于本店 BAR 价。",
+        "竞对价差按本店 OTA 公开价与高阶最低/低阶最高划分组价差；低阶竞对定义为报价低于本店 BAR 价；高阶最低价/低阶最高价仅是参考锚，不是硬性锁死区间，可在护栏内突破或试探。",
         "定价经营结果为观测结果（OTA 价格 + 线上散客进单数），OTA 价格未证明实际生效，带 execution_unverified。",
         "价格带线上散客进单量预测未在留存表直接提供，留空并标注 price_band_forecast_unavailable。",
     ]

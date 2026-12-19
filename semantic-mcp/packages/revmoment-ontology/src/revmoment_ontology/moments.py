@@ -28,7 +28,8 @@ LIFECYCLE = [
         "stage": "1. 信号生成",
         "tables": ["public.rev_signal", "public.revenue_moment_signal_override"],
         "explanation": "AI/规则按抵达日 target_date 输出收益信号：signal_type=low_price_volume（低价多收）或 full_house_premium（满房溢价）；"
-                       "低价多收时刻价值 =（当日线上散客进单量 − 基准散客售房数）× 线上散客平均房价，不使用“降价保本所需增量”或净贡献/保本表述；"
+                       "时刻价值统一结算口径：低价多收 =（抵达日线上散客进单量 − 多收基准）× 线上散客平均房价，满房溢价 = 线上散客净增进单量 ×（终局价 − 锚定价）；"
+                       "不使用“降价保本所需增量”或净贡献/保本表述；"
                        "带 capture_date/dba/direction/suggested_action/projection/evidence/confidence/reasoning/model/review_status/rule_verdict。"
                        "人工软覆盖写入 revenue_moment_signal_override 按 (target_date, signal_type) 改变有效状态，不删除或改写原始信号行。",
     },
@@ -44,7 +45,7 @@ LIFECYCLE = [
         "tables": ["public.revenue_moment_daily_ledger"],
         "explanation": "按 marker_id 逐日记录 observation_date 的 public_pickup_rooms（当日线上散客增量进单）、"
                        "observed_ota_price、anchor_ota_price、price_delta、daily_value（日价值 = 价差 × 当日线上散客增量进单，按 data_quality/calculation_detail 标注质量）、calculated_at。"
-                       "低价多收(LOW_PRICE_GAIN)按“（当日线上散客进单量 − 基准散客售房数）× 线上散客平均房价”口径解释，不按净贡献/保本反推。",
+                       "低价多收(LOW_PRICE_GAIN)按“（抵达日线上散客进单量 − 多收基准）× 线上散客平均房价”口径解释，不按净贡献/保本反推。",
     },
     {
         "stage": "4. 结算与收益时刻行",
@@ -52,7 +53,11 @@ LIFECYCLE = [
         "explanation": "按 hotel_id+arrival_date 幂等重算结算，写入收益时刻行：moment_time、moment_type（chain 链上点 / chain_realized 已实现终局 / "
                        "terminal 终局 / final_position 最终立场）、role、ai_price/pre_price/final_price、exec_status、reaffirm_count、window_end、context、result；"
                        "价值字段 value_pool（realized 已实现 / opportunity 机会）、confidence、calc_method（M1-M6/UNI）、value_amount（CNY）、ai_correct、"
-                       "assumptions、source_table/source_id、settled_at。未结算时 value_amount 留空；按 moment_type 分拆：raise 为满房溢价时刻价值，cut 为低价多收时刻价值。",
+                       "assumptions、source_table/source_id、settled_at。未结算时 value_amount 留空；按 moment_type 分拆：raise 为满房溢价时刻价值，cut 为低价多收时刻价值。"
+                       "统一结算 compute_unified_settlement：满房（OCC>=90%）的 raise 终局 = max(抵达日线上散客OTB − 锚定日OTB, 0) × (终局价 − 锚定价) 且价差<=0时记0；"
+                       "非满房且降价的 cut 终局 = 线上散客平均房价 ×（抵达日线上散客进单量 − 多收基准），进单量<=基准时记0；"
+                       "role=chain 仅时间轴展示、value_amount 为空，settled_count 只统计 value_amount 非空的 terminal/final_position 行。"
+                       "每条行附 settlement_detail 明细（公式、锚定价/终局价、净增进单量或增量进单/多收基准、线上均价、结果 OCC/ADR/房量）。",
     },
     {
         "stage": "5. 读取与本工具口径",
@@ -228,6 +233,94 @@ def _cap_rows(rows: list[dict], limit: int) -> list[dict]:
     return rows[:limit]
 
 
+def _settlement_detail(row: dict) -> dict[str, Any]:
+    role = row.get("role")
+    if role == "chain" or row.get("value_amount") is None:
+        return {
+            "settled": False,
+            "role": role,
+            "value_amount": clean(row.get("value_amount")),
+            "note": "链上决策点/未结算行不计金额，收益由终局(terminal)或最终立场(final_position)行一次性结算。",
+        }
+    a = _maybe_json(row.get("assumptions")) or {}
+    r = _maybe_json(row.get("result")) or {}
+    detail: dict[str, Any] = {
+        "settled": True,
+        "role": role,
+        "calc_method": row.get("calc_method"),
+        "value_pool": row.get("value_pool"),
+        "value_amount": clean(row.get("value_amount")),
+        "formula": a.get("formula"),
+        "branch": a.get("branch"),
+        "anchor_price": clean(a.get("anchor_price")),
+        "final_price": clean(a.get("final_price")),
+        "anchor_date": clean(a.get("anchor_date")),
+        "data_quality": a.get("data_quality"),
+        "result": {
+            "adr": r.get("adr"),
+            "occ": r.get("occ"),
+            "capacity": r.get("capacity"),
+            "rooms_sold": r.get("rooms_sold"),
+        },
+    }
+    components: list[dict[str, Any]] = []
+    if row.get("moment_type") == "cut":
+        delta = a.get("delta_pickup")
+        base = a.get("baseline_mean")
+        actual = (round(float(base) + float(delta), 2)
+                  if base is not None and delta is not None else cleanup_num(a.get("net_pickup")))
+        avg = None
+        amount = row.get("value_amount")
+        if amount is not None and delta is not None and float(delta) > 0:
+            avg = round(float(amount) / float(delta), 2)
+        detail.update({
+            "definition": "低价多收 = 线上散客平均房价 ×（抵达日线上散客进单量 − 多收基准）",
+            "delta_pickup": cleanup_num(delta),
+            "baseline_mean": cleanup_num(base),
+            "online_otb_pickup": actual,
+            "online_avg_price": avg,
+            "anchor_price": clean(a.get("anchor_price")),
+            "final_price": clean(a.get("final_price")),
+        })
+        if actual is not None:
+            components.append({"name": "抵达日线上散客进单量", "value": actual})
+        if base is not None:
+            components.append({"name": "多收基准", "value": cleanup_num(base)})
+        if avg is not None:
+            components.append({"name": "线上散客平均房价", "value": avg})
+        if a.get("anchor_price") is not None and a.get("final_price") is not None:
+            components.append({"name": "价差", "value": round(float(a["final_price"]) - float(a["anchor_price"]), 2)})
+    elif row.get("moment_type") == "raise":
+        net = a.get("net_pickup")
+        anchor = a.get("anchor_price")
+        final = a.get("final_price")
+        delta_price = (round(float(final) - float(anchor), 2)
+                       if anchor is not None and final is not None else None)
+        detail.update({
+            "definition": "满房溢价 = 线上散客净增进单量 ×（终局价 − 锚定价）",
+            "net_pickup": cleanup_num(net),
+            "price_delta": delta_price,
+        })
+        if net is not None:
+            components.append({"name": "线上散客净增进单量", "value": cleanup_num(net)})
+        if delta_price is not None:
+            components.append({"name": "价差", "value": delta_price})
+        if anchor is not None:
+            components.append({"name": "锚定价", "value": cleanup_num(anchor)})
+        if final is not None:
+            components.append({"name": "终局价", "value": cleanup_num(final)})
+    detail["components"] = components
+    return detail
+
+
+def cleanup_num(value: Any) -> Any:
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return round(float(value), 4)
+    return value
+
+
 def _low_price_gain(signals: list[dict], markers: list[dict]) -> dict[str, Any]:
     lp_signals = [row for row in signals
                   if str(row.get("signal_type") or "").lower() in {"low_price_volume", "low_price_gain"}]
@@ -246,8 +339,10 @@ def _low_price_gain(signals: list[dict], markers: list[dict]) -> dict[str, Any]:
             "evidence": clean(evidence) if evidence is not None else None,
         })
     return {
-        "definition": "低价多收时刻价值 =（当日线上散客进单量 − 基准散客售房数）× 线上散客平均房价",
-        "formula": "（当日线上散客进单量 − 基准散客售房数）× 线上散客平均房价",
+        "definition": "低价多收时刻价值 =（抵达日线上散客进单量 − 多收基准）× 线上散客平均房价；与 HRMS 统一结算 compute_unified_settlement 口径一致",
+        "formula": "（抵达日线上散客进单量 − 多收基准）× 线上散客平均房价",
+        "full_house_formula": "线上散客净增进单量 ×（终局价 − 锚定价），满房（OCC>=90%）且价差>0 时记功",
+        "settlement_caliber": "terminal/final_position 行按 calc_method=UNI 统一结算：非满房降价且实际线上进单超过基准时按本公式记功（未超基准记 0）；chain 链上行不计金额",
         "excluded_terminology": ["降价保本所需增量", "净贡献保本"],
         "signal_count": len(lp_signals),
         "marker_count": len(lp_markers),
@@ -257,7 +352,7 @@ def _low_price_gain(signals: list[dict], markers: list[dict]) -> dict[str, Any]:
         "price_band_forecast_available": False,
         "missing_reason": "price_band_forecast_unavailable",
         "projection_note": "信号 projection 中的 est_increment/counterfactual_basis/delta_revpar_formula 仅作历史证据保留，"
-                           "口径解释以“（当日线上散客进单量 − 基准散客售房数）× 线上散客平均房价”为准，不使用降价保本或净贡献表述。",
+                           "口径解释以“（抵达日线上散客进单量 − 多收基准）× 线上散客平均房价”为准，不使用降价保本或净贡献表述。",
     }
 
 
@@ -331,8 +426,10 @@ def query_revenue_moments(ontology: Ontology, engine: Engine, hotel_id: int,
     notes.append("竞对价格变动告警按 HRMS 竞对价格对比告警口径实时计算：platform_price role=competitor 且 price>=0，"
                  "每个生效竞对取 capture_date 最近两批，变化比例严格大于阈值才触发（涨价 high / 降价 lower，单边未配置回退 1%）；"
                  "阈值与排序规则见 competitor_price_alert_summary.rule。")
-    settled = [row for row in moments if row.get("settled_at") is not None]
-    unsettled = [row for row in moments if row.get("settled_at") is None]
+    for row in moments:
+        row["settlement_detail"] = _settlement_detail(row)
+    settled = [row for row in moments if row.get("value_amount") is not None]
+    unsettled = [row for row in moments if row.get("value_amount") is None]
     active_markers = [row for row in markers if str(row.get("status") or "").upper() == "ACTIVE"]
     summary = {
         "moments_count": len(moments),
@@ -380,7 +477,7 @@ def query_revenue_moments(ontology: Ontology, engine: Engine, hotel_id: int,
         by_day.append({
             "date": day.isoformat(),
             "moments_count": len(day_moments),
-            "settled_count": sum(1 for row in day_moments if row.get("settled_at") is not None),
+            "settled_count": sum(1 for row in day_moments if row.get("value_amount") is not None),
             "realized_value": _sum_values(day_moments, "realized"),
             "opportunity_value": _sum_values(day_moments, "opportunity"),
             "total_value": _sum_values(day_moments),

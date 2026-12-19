@@ -6,4 +6,4 @@ calls:
     args: {concept: 低价多收}
     expect:
       equals: {matches.0.id: low_price_gain}
-      contains: {matches.0.definition: ["基准散客售房数", "线上散客平均房价", "不再表述为“降价保本所需增量”"]}
+      contains: {matches.0.definition: ["抵达日线上散客进单量", "多收基准", "线上散客平均房价", "不再表述为“降价保本所需增量”"]}

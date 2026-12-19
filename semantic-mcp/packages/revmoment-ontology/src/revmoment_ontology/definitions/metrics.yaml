@@ -2,9 +2,10 @@
 - id: high_tier_min_comparable_price
   name: 高阶竞对最低可比价
   definition: >-
-    决策时点有效的高阶竞对（经理确认或公开报价高于本店基础房型最低公开价 BAR 价）中，
+    决策时点有效的高阶竞对（tiered_anchor_config 配置名单，缺配置时按公开报价高于本店基础房型最低公开价 BAR 价自动分层）中，
     与本店指定公开价产品可比的产品，各取截至该时点已抓取且已可见的最后一条报价，
     再在多家高阶竞对中取同一时点的最低价。仅对可订、同条件的人民币公开房价参与比较。
+    该最低价是价格带参考锚，不是硬性锁死区间，定价可在护栏内突破或试探。
   unit: CNY
   grain: [hotel, stay_unit]
   inputs: [competes_with, quote_observation]
@@ -23,8 +24,9 @@
 - id: low_tier_max_comparable_price
   name: 低阶竞对最高可比价
   definition: >-
-    比本酒店公开价（基础房型最低公开价 BAR 价）低的多个低阶竞对中，与本店指定公开价产品
-    可比的产品，各取截至该时点已抓取且已可见的最后一条报价。仅对可订、同条件的人民币公开房价取最高值。
+    比本酒店公开价（基础房型最低公开价 BAR 价）低的多个低阶竞对（优先 tiered_anchor_config 配置名单，缺配置时按公开报价低于本店 BAR 价自动分层）中，
+    与本店指定公开价产品可比的产品，各取截至该时点已抓取且已可见的最后一条报价。仅对可订、同条件的人民币公开房价取最高值。
+    该最高价是价格带参考锚，不是硬性锁死区间；向下试探/破价以 max(低阶最高价×90%, 标识基准价×85%) 为下限护栏。
   unit: CNY
   grain: [hotel, stay_unit]
   inputs: [competes_with, quote_observation]
@@ -40,9 +42,10 @@
   name: 低价多收
   status: draft
   definition: >-
-    低价多收时刻价值 =（当日线上散客进单量 − 基准散客售房数）× 线上散客平均房价。
-    基准散客售房数取同星期公开市场基准（过去一年同星期线上散客实际入住截尾均值×季节系数，剔除事件日）；
-    线上散客平均房价取抵达日线上散客实现均价。不再表述为“降价保本所需增量”，也不引入净贡献口径。
+    低价多收时刻价值 =（抵达日线上散客进单量 − 多收基准）× 线上散客平均房价。
+    多收基准取同星期公开市场基准（过去一年同星期线上散客进单/入住截尾均值×季节系数，剔除事件日）；
+    线上散客平均房价取抵达日线上散客实现均价（与 HRMS 统一结算 compute_unified_settlement 一致，非满房降价且进单超过基准时记功，未超过记 0）。
+    不再表述为“降价保本所需增量”，也不引入净贡献口径。
   unit: CNY
   grain: [hotel, stay_unit]
   inputs: [online_otb, historical_transient_mean, average_daily_rate]
@@ -711,7 +714,7 @@
 - id: revenue_moment_full_house_value
   name: 满房溢价时刻价值
   status: draft
-  definition: 涨价方向收益时刻行（rev_moment.moment_type=raise，对应满房溢价 FULL_HOUSE）的结算金额，按价值池(realized/opportunity)与算法(M1-M6/UNI)解释；未结算时留空。
+  definition: 涨价方向收益时刻行（rev_moment.moment_type=raise，对应满房溢价 FULL_HOUSE）的结算金额，按价值池(realized/opportunity)与算法(M1-M6/UNI)解释；统一结算公式 = 线上散客净增进单量 ×（终局价 − 锚定价），满房（OCC>=90%）且价差>0 时记功，价差<=0 记 0；未结算时留空。
   unit: CNY
   grain: [hotel, revenue_moment]
   inputs: [revenue_moment]
@@ -721,7 +724,7 @@
 - id: revenue_moment_low_price_gain_value
   name: 低价多收时刻价值
   status: draft
-  definition: 降价方向收益时刻行（rev_moment.moment_type=cut，对应低价多收 LOW_PRICE_GAIN）的结算金额，按价值池(realized/opportunity)与算法(M1-M6/UNI)解释；未结算时留空。与信号公式口径的 low_price_gain 是不同节点。
+  definition: 降价方向收益时刻行（rev_moment.moment_type=cut，对应低价多收 LOW_PRICE_GAIN）的结算金额，按价值池(realized/opportunity)与算法(M1-M6/UNI)解释；统一结算公式 = 线上散客平均房价 ×（抵达日线上散客进单量 − 多收基准），未超基准记 0；未结算时留空。与信号公式口径的 low_price_gain 是不同节点但公式一致。
   unit: CNY
   grain: [hotel, revenue_moment]
   inputs: [revenue_moment]
