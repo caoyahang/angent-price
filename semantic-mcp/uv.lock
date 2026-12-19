@@ -730,7 +730,7 @@ wheels = [
 
 [[package]]
 name = "revmoment-ontology"
-version = "0.3.0"
+version = "0.5.0"
 source = { editable = "packages/revmoment-ontology" }
 dependencies = [
     { name = "pydantic" },
@@ -740,14 +740,14 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "pydantic", specifier = ">=2.7" },
+    { name = "pydantic", specifier = ">=2.12" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "sqlalchemy", specifier = ">=2.0" },
 ]
 
 [[package]]
 name = "revmoment-semantic-mcp"
-version = "0.3.0"
+version = "0.5.0"
 source = { editable = "." }
 dependencies = [
     { name = "mcp" },
@@ -767,7 +767,7 @@ dev = [
 requires-dist = [
     { name = "mcp", specifier = ">=2.3,<3" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3,<4" },
-    { name = "pydantic", specifier = ">=2.7" },
+    { name = "pydantic", specifier = ">=2.12" },
     { name = "revmoment-ontology", editable = "packages/revmoment-ontology" },
     { name = "sqlalchemy", specifier = ">=2.0" },
 ]

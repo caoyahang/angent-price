@@ -9,7 +9,7 @@ import os
 import re
 from importlib.metadata import version
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Any
 from uuid import uuid4
 
 from mcp.server.mcpserver import MCPServer
@@ -22,6 +22,7 @@ from sqlalchemy.exc import SQLAlchemyError
 import revmoment_ontology as domain
 from revmoment_ontology import CaptureSlotObservation, Ontology, OtbObservation, Tier, load_ontology, supports_comparable_quotes
 
+from .decision import Connection, ClientAuth
 from .audit import CallLog
 from .connection import business_engine, local_database_url
 from .pg_audit import PgCallLog, audit_engine
@@ -57,12 +58,40 @@ def overview(ontology: Ontology) -> str:
 
 
 def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | None = None,
-                 *, sample_note: str | None = None) -> MCPServer:
+                 *, sample_note: str | None = None, archive: Connection | None = None) -> MCPServer:
     instructions = f"{INSTRUCTIONS} {sample_note}" if sample_note else INSTRUCTIONS
+    if archive:
+        instructions = "决策专用连接。使用服务签发的 decision_id。证据路径相对于 visible。"
+        if archive.public:
+            instructions=("真实业务。普通问数省略 decision_id，结果仅供对账，按 call_id 查日志。"
+            "定价先在 revmoment-decision 建立 live 任务，重新查询并全程传入同一 decision_id。"
+            "引用相对 visible 的路径。取证后将对应 evidence_refs 原样传给 record_judgment，缺项用途为 missing，提交 wait，禁止改用合成样本。")
+        if archive.ordinary:
+            instructions = "普通查询，不关联决策。"
     mcp = MCPServer("revmoment-semantic", instructions=instructions, version=version("revmoment-semantic-mcp"))
     annotations = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
+    def register(fn):
+        if archive:
+            from revmoment_ontology.decision_policy import ORDINARY_QUERIES, TOOLS
+            ordinary_only = fn.__name__ in ORDINARY_QUERIES or fn.__name__ in ("get_entity", "describe", "list_ontology")
+            if ordinary_only and not (archive.public or archive.ordinary):
+                return fn
+            if fn.__name__ not in TOOLS:
+                return fn
+            if archive.public:
+                if ordinary_only:
+                    fn.__doc__=("普通问数专用，不传 decision_id。"+
+                                ("仅查询授权酒店，entity_type=hotel，query 填名称或 ID。" if fn.__name__=="get_entity" else fn.__doc__))
+                else:
+                    fn.__doc__+=" 普通问数省略 decision_id。实盘定价必须先建档并携带 decision_id，缺项只能暂缓。"
+            # A filtered response need not conform to the unfiltered business schema.
+            fn.__annotations__["return"] = dict[str, Any]
+        return mcp.tool(annotations=annotations)(fn)
+
     def invoke(tool, model, operation, *args, decision_id=None, **params):
+        if archive:
+            return archive.invoke(tool, model, operation, args, params, decision_id)
         try:
             result = operation(*args, **params)
         except ValueError as exc:
@@ -82,41 +111,56 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
             return model.model_validate(saved)
         return response
 
-    @mcp.resource("ontology://overview", mime_type="text/markdown")
-    def ontology_overview() -> str:
-        """本体全貌：实体、关系、概念、指标和影响关系。"""
-        return overview(ontology)
+    if not archive:
+        @mcp.resource("ontology://overview", mime_type="text/markdown")
+        def ontology_overview() -> str:
+            """本体全貌：实体、关系、概念、指标和影响关系。"""
+            return overview(ontology)
+    elif archive.env == "synthetic" and not archive.ordinary:
+        from revmoment_ontology.decision_policy import training_inputs as fixture
 
-    @mcp.tool(annotations=annotations)
+        @register
+        def training_inputs(hotel_id: StrictInt, stay_date: str, product_id: str, decision_id: str) -> dict:
+            """仅合成演练，读取固定的产品价格、库存、政策和成本。"""
+            return invoke("training_inputs", None, fixture, hotel_id=hotel_id, stay_date=stay_date,
+                          product_id=product_id, decision_id=decision_id)
+
+    @register
     def describe(concept: str, decision_id: str | None = None) -> DescribeResponse:
         """按概念中文名或 ID 查本体定义及关系。查酒店请用 get_entity。"""
         return invoke("describe", DescribeResponse, domain.describe, ontology,
                       concept=concept, decision_id=decision_id)
 
-    @mcp.tool(annotations=annotations)
+    @register
     def list_ontology(kind: domain.Kind = "metric", decision_id: str | None = None) -> DescribeResponse:
         """列出指标和当前后端查询入口，或按 kind 浏览实体、关系、概念、影响关系和登记数据源。空 routes 表示该连接不能计算。"""
         return invoke("list_ontology", DescribeResponse, domain.list_ontology, ontology, engine,
                       kind=kind, sample=bool(sample_note), decision_id=decision_id)
 
-    @mcp.tool(annotations=annotations)
+    @register
     def get_entity(entity_type: Literal["hotel", "decision"], query: str | None = None,
                    source_id: int | None = None, task_id: str | None = None, hotel_id: int | None = None,
                    stay_date: str | None = None, before: str | None = None,
                    decision_id: str | None = None) -> EntityResponse:
         """查酒店名称、ID，或按源行、任务、抵达日读取旧建议。"""
+        if archive:
+            if entity_type!="hotel" or decision_id is not None:
+                raise ToolError("ordinary_hotel_only")
+            # Scope filtering is done before persistence and checked by the archive.
+            return invoke("get_entity", EntityResponse, domain.get_entity, ontology, engine,
+                          entity_type=entity_type,query=query)
         return invoke("get_entity", EntityResponse, domain.get_entity, ontology, engine,
                       entity_type=entity_type, query=query, source_id=source_id, task_id=task_id,
                       hotel_id=hotel_id, stay_date=stay_date, before=before, decision_id=decision_id)
 
-    @mcp.tool(annotations=annotations)
+    @register
     def query_otb(hotel_id: StrictInt, stay_date: str, observation: OtbObservation,
                   decision_id: str | None = None) -> OtbResponse:
         """查询指定抵达日同档线上与全店在手。按小时档对账或按带时区的决策时点核对历史可见性。"""
         return invoke("query_otb", OtbResponse, domain.query_otb, ontology, engine,
                       hotel_id=hotel_id, stay_date=stay_date, observation=observation, decision_id=decision_id)
 
-    @mcp.tool(annotations=annotations)
+    @register
     def query_net_pickup(hotel_id: StrictInt, stay_date: str, start_slot: CaptureSlotObservation,
                          end_slot: CaptureSlotObservation, market: str | None = None,
                          decision_id: str | None = None) -> NetPickupResponse:
@@ -126,7 +170,7 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
                       market=market, decision_id=decision_id)
 
     if domain.supports_stay_evidence(engine):
-        @mcp.tool(annotations=annotations)
+        @register
         def get_metric(metric_id: str, hotel_id: StrictInt, stay_date: str, observation: CaptureSlotObservation,
                        decision_id: str | None = None) -> MetricResponse:
             """按 list_ontology 中标有 get_metric 的指标 ID 查询留存档值和来源，仅供对账。"""
@@ -134,16 +178,16 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
                           metric_id=metric_id, hotel_id=hotel_id, stay_date=stay_date,
                           observation=observation, decision_id=decision_id)
 
-        @mcp.tool(annotations=annotations)
+        @register
         def query_stay_evidence(hotel_id: StrictInt, stay_date: str, observation: CaptureSlotObservation,
                                 decision_id: str | None = None) -> StayEvidenceResponse:
-            """按店查留存档在手、散客 Pace、预测、挂牌、竞对、限价、指令、库存和预算。仅供对账，币种、可比锚价、实际生效和可售缺项不得推断。"""
+            """按店查留存档在手、散客 Pace、预测、挂牌、竞对、限价、指令、库存和预算。普通对账看 source_checks，含全店 RPA 接收批次、分平台本店与竞对行、跨日回执来源、OTA 快照、审核、库存与竞对 ETL 核对。接收成功不证明字段齐全，快照和发布不证明生效，禁止推断币种、锚价、可售。"""
             return invoke("query_stay_evidence", StayEvidenceResponse, domain.query_stay_evidence,
                           ontology, engine, hotel_id=hotel_id, stay_date=stay_date,
                           observation=observation, decision_id=decision_id)
 
     if supports_comparable_quotes(engine):
-        @mcp.tool(annotations=annotations)
+        @register
         def query_comparable_quotes(hotel_id: StrictInt, stay_date: str, product_id: str, as_of: str,
                                     tier: Tier = "high",
                                     decision_id: str | None = None) -> ComparableQuoteResponse:
@@ -153,7 +197,7 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
                           as_of=as_of, tier=tier, decision_id=decision_id)
 
     if domain.supports_operating(engine):
-        @mcp.tool(annotations=annotations)
+        @register
         def query_operating_actuals(hotel_id: StrictInt, start_date: str, end_date: str,
                                     decision_id: str | None = None) -> OperatingActualsResponse:
             """查询日期区间静态经营实际（static_data 全店汇总）：售出房量、入住率、ADR、RevPAR、客房/餐饮/总收入等，空字段保留缺项。"""
@@ -161,14 +205,14 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
                           ontology, engine, hotel_id=hotel_id, start_date=start_date, end_date=end_date,
                           decision_id=decision_id)
 
-        @mcp.tool(annotations=annotations)
+        @register
         def query_monthly_overview(hotel_id: StrictInt, month: str,
                                    decision_id: str | None = None) -> MonthlyOverviewResponse:
             """按页面口径查询月度概览（month 为 YYYY-MM）：当月实际/预算/预测/混合在手、上月与去年同月，含收入、OCC、ADR、RevPAR。"""
             return invoke("query_monthly_overview", MonthlyOverviewResponse, domain.query_monthly_overview,
                           ontology, engine, hotel_id=hotel_id, month=month, decision_id=decision_id)
 
-        @mcp.tool(annotations=annotations)
+        @register
         def query_last_year_same_period(hotel_id: StrictInt, target_date: str | None = None,
                                         start_date: str | None = None, end_date: str | None = None,
                                         decision_id: str | None = None) -> LastYearResponse:
@@ -177,7 +221,7 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
                           ontology, engine, hotel_id=hotel_id, target_date=target_date,
                           start_date=start_date, end_date=end_date, decision_id=decision_id)
 
-        @mcp.tool(annotations=annotations)
+        @register
         def query_posted_prices(hotel_id: StrictInt, stay_date: str, platform: str | None = None,
                                 as_of: str | None = None,
                                 decision_id: str | None = None) -> PostedPricesResponse:
@@ -186,7 +230,7 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
                           ontology, engine, hotel_id=hotel_id, stay_date=stay_date, platform=platform,
                           as_of=as_of, decision_id=decision_id)
 
-        @mcp.tool(annotations=annotations)
+        @register
         def query_strategy_dashboard(hotel_id: StrictInt, stay_date: str, anchor_date: str | None = None,
                                      decision_id: str | None = None) -> StrategyDashboardResponse:
             """查询 AI 策略仪表盘：细分市场组在手、容量、相似日样本、模型/实证预测（全店总量与细分市场之和分别返回并标注差值）、满房目标与满房概率完整推导。"""
@@ -194,7 +238,7 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
                           ontology, engine, hotel_id=hotel_id, stay_date=stay_date, anchor_date=anchor_date,
                           decision_id=decision_id)
 
-        @mcp.tool(annotations=annotations)
+        @register
         def query_revenue_moments(hotel_id: StrictInt, arrival_date: str | None = None,
                                   start_date: str | None = None, end_date: str | None = None,
                                   decision_id: str | None = None) -> RevenueMomentsResponse:
@@ -203,7 +247,7 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
                           ontology, engine, hotel_id=hotel_id, arrival_date=arrival_date,
                           start_date=start_date, end_date=end_date, decision_id=decision_id)
 
-        @mcp.tool(annotations=annotations)
+        @register
         def query_traffic(hotel_id: StrictInt, target_date: str | None = None, platform: str | None = None,
                           scope: str | None = None, period: str | None = None, metric: str | None = None,
                           latest_only: bool = True,
@@ -214,7 +258,7 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
                           period=period, metric=metric, latest_only=latest_only, decision_id=decision_id)
 
     if domain.supports_pricing_decision(engine):
-        @mcp.tool(annotations=annotations)
+        @register
         def query_pricing_decision(hotel_id: StrictInt, stay_date: str, anchor_date: str | None = None,
                                    decision_id: str | None = None) -> PricingDecisionResponse:
             """查询定价决策输入与定价经营结果：触发条件、预测入住率（分子取全店总量并附细分市场之和口径）、全店/细分市场组在手、竞对价差、满房线上散客进单目标，以及观测日 OTA 价格+线上散客进单数。"""
@@ -223,7 +267,7 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
                           anchor_date=anchor_date, decision_id=decision_id)
 
     if domain.supports_team_orders(engine):
-        @mcp.tool(annotations=annotations)
+        @register
         def query_team_orders(hotel_id: StrictInt, start_date: str | None = None,
                               end_date: str | None = None, status: str | None = None,
                               inquiry_id: StrictInt | None = None, limit: StrictInt = 100,
@@ -237,7 +281,7 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
     if sample_note:
         workbook_cases = load_workbook_case_metrics()
 
-        @mcp.tool(annotations=annotations)
+        @register
         def calculate_case_metric(case_id: str, decision_id: str | None = None) -> CaseMetricsResponse:
             """复算在线工作簿已备输入的案例，传 BC-xx。输出公式、分母、原页和缺项。仅样本服务。"""
             def calculate(case_id):
@@ -252,16 +296,28 @@ def build_server(ontology: Ontology, engine: Engine | None, call_log: CallLog | 
             return invoke("calculate_case_metric", CaseMetricsResponse, calculate,
                           case_id=case_id, decision_id=decision_id)
 
-    @mcp.tool(annotations=annotations)
+    @register
     def configured_room_count(hotel_id: int, decision_id: str | None = None) -> ScalarResponse:
         """查询酒店当前配置房量。"""
         return invoke("configured_room_count", ScalarResponse, domain.configured_room_count, ontology, engine,
                       hotel_id=hotel_id, decision_id=decision_id)
+
+    if archive:
+        from revmoment_ontology.metrics import breakeven_volume_lift as calculate_lift
+
+        @register
+        def breakeven_volume_lift(current_price: float, candidate_price: float,
+                                  decision_id: str | None = None) -> ScalarResponse:
+            """按同一币种的两个价格计算降价后保持房费收入所需的销量增幅。"""
+            return invoke("breakeven_volume_lift", ScalarResponse, calculate_lift, ontology,
+                          current_price=current_price, candidate_price=candidate_price, decision_id=decision_id)
     return mcp
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="RevMoment 本体语义 MCP")
+    parser.add_argument("--ordinary-profile",type=Path,help="仅真实 live 实例，可附加独立普通问数授权")
+    parser.add_argument("--decision-profile",type=Path,help="启用经认证的集中留痕连接")
     database = parser.add_mutually_exclusive_group()
     database.add_argument("--local-config", type=Path, help="已有 db-info.txt 和 db-pwd.txt 的目录")
     database.add_argument("--sample", action="store_true", help="启动 SQLite 样本服务")
@@ -298,7 +354,9 @@ def main() -> None:
         engine = business_engine(db_url)
 
     try:
-        if args.local_config:
+        if args.decision_profile:
+            call_log = None
+        elif args.local_config:
             call_log = CallLog(args.local_config / "semantic-mcp-calls.sqlite3")
         elif os.environ.get("SEMANTIC_AUDIT_DB_URL"):
             call_log = PgCallLog(
@@ -312,7 +370,20 @@ def main() -> None:
     sample_note = SAMPLE_NOTE if args.sample else None
     if args.quote_counterexample:
         sample_note += "竞对反例，q6 为 150 USD。"
-    server = build_server(load_ontology(), engine, call_log, sample_note=sample_note)
+    archive = Connection(args.decision_profile,args.sample) if args.decision_profile else None
+    if args.ordinary_profile:
+        if not archive or not args.local_config:
+            parser.error("普通问数路由需要真实库和决策连接")
+        archive.enable_ordinary(args.ordinary_profile)
+    if archive and (args.check or host != "127.0.0.1"):
+        parser.error("集中留痕仅支持本机 HTTP 服务")
+    server = build_server(load_ontology(), engine, call_log, sample_note=sample_note,archive=archive)
+    if archive:
+        import uvicorn
+        app=server.streamable_http_app(json_response=True,stateless_http=True)
+        app.add_middleware(ClientAuth,token=archive.client)
+        uvicorn.run(app,host=host,port=int(os.environ.get("SEMANTIC_PORT",8769)),access_log=False)
+        return
     if args.check is not None:
         arguments = {"hotel_id": args.hotel, "stay_date": args.check}
         if args.slot:

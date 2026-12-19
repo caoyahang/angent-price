@@ -23,7 +23,7 @@ tables:
     owner: 亚航
   - id: hotel_config
     table: public.hotel_basic_config
-    columns: [hotel_id, hotel_name, city_name, is_active, total_rooms, execution_price_source, competitor_price_source, pricing_execution_mode, primary_compet_id]
+    columns: [hotel_id, hotel_name, city_name, is_active, total_rooms, execution_price_source, competitor_price_source, pricing_execution_mode, primary_compet_id, price_dispatch_enabled, platform_dispatch_enabled]
     timezone: default
     history: "no"
     visibility: 返回当前配置，源表未提供生效期。执行与竞对取价平台以 execution_price_source/competitor_price_source 当前登记为准。
@@ -31,7 +31,7 @@ tables:
     owner: 亚航
   - id: legacy_decision
     table: public.sys_sugg_price
-    columns: [id, hotel_id, target_date, task_id, capture_date, pricing_context, system_suggested_BAR_price, BAR_price]
+    columns: [id, hotel_id, target_date, task_id, capture_date, pricing_context, system_suggested_BAR_price, BAR_price, updated_at]
     timezone: default
     history: unknown
     visibility: 保留多笔建议，历史保留期和 capture_date 的含义待核。
@@ -95,10 +95,26 @@ tables:
     owner: RevMoment
   - id: daily_pace
     table: public.dynamic_input
-    columns: [id, hotel_id, target_date, capture_date, sub_market_name, OTB, reserved_rooms, cancelled_rooms, remaining_rooms, reserved_room_revenue, reserved_ADR, reserved_RevPAR, pickups, block_available_rooms, house_use_rooms, house_use_revenue, block_room_revenue, total_revenue, capture_datetime]
+    columns: [id, hotel_id, target_date, capture_date, sub_market_name, OTB, reserved_rooms, cancelled_rooms, remaining_rooms, reserved_room_revenue, reserved_ADR, reserved_RevPAR, pickups, block_available_rooms, house_use_rooms, house_use_revenue, block_room_revenue, total_revenue, capture_datetime, data_quality_flag]
     timezone: default
     history: unknown
     visibility: 日级留存可复算同星期同提前期，首次可见和日值历史版本待核。
+    status: unverified
+    owner: RevMoment
+  - id: rpa_ingest
+    table: public.rpa_ingest_log
+    columns: [id, hotel_id, endpoint, ts, rows_ok, rows_fail]
+    timezone: default
+    history: unknown
+    visibility: 酒店级接收日志，按接口统计至观测档末，不能凭成功计数推断某房型字段完整。
+    status: unverified
+    owner: RevMoment
+  - id: bar_final
+    table: public.bar_price_final
+    columns: [id, hotel_id, target_date, dispatch_id, created_at, updated_at]
+    timezone: default
+    history: unknown
+    visibility: 同店同抵达日按下发单关联，最终价记录不能证明渠道产品已生效。
     status: unverified
     owner: RevMoment
   - id: room_forecast
@@ -173,6 +189,54 @@ tables:
     visibility: 当前分层名单，历史登记和产品映射待核。
     status: unverified
     owner: RevMoment
+  - id: ota_observation
+    table: public.ota_execution_log
+    columns: [id, hotel_id, target_date, review_order_id, task_id, published_price, actual_price, platform, followed, source, captured_at]
+    timezone: default
+    history: unknown
+    visibility: review_order_id 仅为建议候选键，须核同店同抵达日、任务和版本。快照不证明生效。
+    status: unverified
+    owner: RevMoment
+  - id: pricing_review
+    table: public.pricing_review_order
+    columns: [id, hotel_id, target_date, source_sugg_price_id, task_id, ota_platform, status, reviewed_price, published_at, created_at, updated_at]
+    timezone: default
+    history: unknown
+    visibility: 同渠道按建议和任务核对留存审核单。当前版本晚于快照时不作当时审核。
+    status: unverified
+    owner: RevMoment
+  - id: pricing_audit
+    table: public.pricing_review_audit_log
+    columns: [id, review_order_id, action, created_at]
+    timezone: default
+    history: unknown
+    visibility: 以审核单 ID 核对发布动作，不能代替渠道回执。
+    status: unverified
+    owner: RevMoment
+  - id: bar_dispatch
+    table: public.bar_price_dispatch
+    columns: [id, hotel_id, target_date, confirm_status, dispatch_status, confirmed_at, dispatched_at, updated_at, final_dispatch_price]
+    timezone: default
+    history: unknown
+    visibility: 下发与确认有独立时点，不能仅凭下发价确认实效。
+    status: unverified
+    owner: RevMoment
+  - id: bar_dispatch_log
+    table: public.bar_price_dispatch_log
+    columns: [id, dispatch_id, hotel_id, target_date, operation_type, operation_status, operation_time, channel_name, channel_status, channel_response]
+    timezone: default
+    history: unknown
+    visibility: 按同店同抵达日关联下发 ID。只核对回执字段是否有内容，不返回原始报文。
+    status: unverified
+    owner: RevMoment
+  - id: channel_room_mapping
+    table: public.room_type_mapping
+    columns: [id, hotel_id, hrms_room_type, platform, platform_room_type_id, breakfast, update_time]
+    timezone: default
+    history: unknown
+    visibility: 当前房型及早餐对应，不证明历史售卖条件或剩余可售。
+    status: unverified
+    owner: RevMoment
   - id: command
     table: public.price_command
     columns: [id, hotel_id, target_date, platform, room_type, breakfast, status, price, verified_price, executed_at]
@@ -183,7 +247,7 @@ tables:
     owner: RevMoment
   - id: inventory
     table: public.room_type_inventory
-    columns: [id, hotel_id, date, room_type_code, available_rooms, physical_rooms, updated_at]
+    columns: [id, hotel_id, date, room_type_code, available_rooms, physical_rooms, updated_at, include_tentatives_rooms, over_booking_rooms, number_of_block_sales_allowance, out_of_order_rooms, out_of_service_rooms]
     timezone: default
     history: unknown
     visibility: 当前房型可用数，渠道约束待核。
@@ -191,7 +255,7 @@ tables:
     owner: RevMoment
   - id: hotel_inventory
     table: etl.room_inventory
-    columns: [id, hotel_id, date, available_rooms, physical_rooms]
+    columns: [id, hotel_id, date, available_rooms, physical_rooms, include_tentatives_rooms, over_booking_rooms, number_of_block_sales_allowance, out_of_order_rooms, out_of_service_rooms]
     timezone: default
     history: unknown
     visibility: 全店当前可用数，未提供观测时间。

@@ -11,7 +11,7 @@ def ontology():
 
 
 def test_ontology_loads_and_references_resolve(ontology):
-    assert ontology.version == "0.9.4"
+    assert ontology.version == "0.9.6"
     assert {"hotel", "quote_observation", "team_order"} <= {e.id for e in ontology.entities}
     assert "rate_product" not in {e.id for e in ontology.entities}
     assert "price_pressure" not in {c.id for c in ontology.concepts}

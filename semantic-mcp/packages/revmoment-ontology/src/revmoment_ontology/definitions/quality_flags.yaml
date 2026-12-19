@@ -300,3 +300,15 @@
   meaning: 留存表未直接保存按定价价格带预测的线上散客进单量，需定价模型按价格带计算。
   impact: 低价多收的价格带预测部分留空并标注，不用全店进单均值替代。
   owner: RevMoment
+
+- id: configured_competitor_feed_missing_in_slot
+  name: 配置平台缺少竞对抓取
+  meaning: 当前配置指定的竞对平台在观测日截至档末没有该抵达日的竞对记录。
+  impact: 不采用同平台本店挂牌或其他平台报价填充。
+  owner: RevMoment
+
+- id: forecast_sellable_all_null
+  name: 房型预测可售字段全空
+  meaning: 指定观测日和抵达日有房型预测行，但可售字段全部为空。
+  impact: 不用入库成功数或配置房量减在手代替可售。
+  owner: RevMoment

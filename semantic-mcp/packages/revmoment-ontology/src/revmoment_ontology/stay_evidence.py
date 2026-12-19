@@ -37,6 +37,7 @@ class StayEvidenceResult(Result):
     retrieved_at: AwareDatetime
     days_before_arrival: int
     first_visible_at: None = None
+    source_checks: EvidenceSection
     market_otb: EvidenceSection
     transient_pace: EvidenceSection
     model_prediction: EvidenceSection
@@ -281,6 +282,120 @@ def _limits(rows, total, slot_end):
     )
 
 
+def _quote_link(row):
+    """Compare only the same captured Ctrip row. Never backfill a platform price."""
+    if not row["relation_ids"]:
+        return "no_active_relation"
+    if row["platform"] != "ctrip" or row["room_type"] != "all":
+        return "not_same_feed"
+    if row["platform_after_slot"] is not False:
+        return "platform_revision_unverified"
+    if not row["etl_ids"]:
+        return "no_etl_match"
+    if len(row["etl_ids"]) != 1:
+        return "ambiguous_etl"
+    if row["etl_after_slot"]:
+        return "etl_updated_after_slot"
+    if not row["etl_updated_at"]:
+        return "etl_time_unknown"
+    price, bar = row["price"], row["etl_bar"]
+    if price is None:
+        return "platform_null"
+    if bar is None:
+        return "etl_null"
+    if price <= 0 or bar <= 0:
+        return "nonpositive"
+    return "same_amount" if Decimal(str(price)) == Decimal(str(bar)) else "amount_conflict"
+
+
+def _platform_coverage(config, listings, competitors):
+    """Keep own listings separate, even when the two configured channels coincide."""
+    target = config["competitor_price_source"]
+    channels = {r["platform"] for r in listings + competitors}
+    channels.update((target, config["execution_price_source"]))
+    return [
+        dict(platform=platform, configured_competitor_source=platform == target,
+             own_listing_rows=sum(r["platform"] == platform for r in listings),
+             competitor_rows=sum(r["platform"] == platform for r in competitors),
+             competitor_ids=sorted({r["competitor_hotel_id"] for r in competitors
+                                    if r["platform"] == platform and r["competitor_hotel_id"] is not None}))
+        for platform in sorted(p for p in channels if p)
+    ]
+
+
+def _source_checks(read, balance, competitors, inventory, execution, listing_rows):
+    observations = read("stay_ota_observations")
+    for row in observations:
+        if row["suggestion_link"] != "matched":
+            row["suggested_price"] = None
+        row["prior_amount_matches"] = (
+            row["actual_price"] == row["prior_listing_price"]
+            if row["actual_price"] is not None and row["prior_listing_price"] is not None else None
+        )
+    for row in competitors.rows:
+        row["etl_check"] = _quote_link(row)
+    config, = read("hotel_price_sources")
+    receipts, = read("stay_receipt_sources")
+    platforms = _platform_coverage(config, listing_rows, competitors.rows)
+    flags = ["config_current_only", "execution_unverified", "sellable_unverified", "comparison_unverified"]
+    if any(p["configured_competitor_source"] and not p["competitor_rows"] for p in platforms):
+        flags.append("configured_competitor_feed_missing_in_slot")
+    if balance.rows and all(r["sellable_rooms"] is None for r in balance.rows):
+        flags.append("forecast_sellable_all_null")
+    mappings = read("stay_room_mapping")
+    inventory_ids, mapping_ids = defaultdict(list), defaultdict(list)
+    for row in inventory.rows:
+        if row["scope"] == "room_type":
+            inventory_ids[row["room_type_code"]].append(row["id"])
+    for row in mappings:
+        mapping_ids[row["hrms_room_type"]].append(row["id"])
+    return EvidenceSection(
+        source=("public.ota_execution_log + public.sys_sugg_price + public.pricing_review_order + "
+                "public.pricing_review_audit_log + public.platform_price + public.bar_price_dispatch + "
+                "public.bar_price_dispatch_log + public.dynamic_input + public.room_type_mapping + "
+                "public.hotel_basic_config + public.room_type_forecast + public.hotel_room_type + "
+                "public.room_type_inventory + etl.room_inventory + public.hotel_compet_relationship + "
+                "public.price_command + etl.compet_hotel_pricing + public.rpa_ingest_log + public.bar_price_final"),
+        values={
+            "configured_platforms": {k: config[k] for k in ("execution_price_source", "competitor_price_source")},
+            "current_dispatch_config": {k: config[k] for k in (
+                "pricing_execution_mode", "price_dispatch_enabled", "execution_platform_enabled")},
+            "hotel_ingest_batches": read("stay_rpa_ingest"),
+            "platform_coverage": platforms,
+            "receipt_sources_through_slot": receipts,
+            "ota_observations": observations,
+            "dispatch_logs": read("stay_dispatch"),
+            "command_count": len(execution.rows),
+            "inventory_row_count": len(inventory.rows),
+            "hotel_daily_inputs": read("stay_inventory_inputs"),
+            "current_room_mappings": mappings,
+            "room_forecast_rows": len(balance.rows),
+            "room_balances": [
+                {**{k: row[k] for k in ("id", "room_type", "config_id", "room_count", "otb_rooms",
+                                        "book_balance", "sellable_rooms", "captured_at")},
+                 "inventory_ids": inventory_ids[row["room_type"]],
+                 "mapping_ids": mapping_ids[row["room_type"]]}
+                for row in balance.rows
+            ],
+            "forecast_sellable_present": sum(row["sellable_rooms"] is not None for row in balance.rows),
+            "competitor_checks": [
+                {k: row[k] for k in ("id", "competitor_hotel_id", "platform", "room_type", "price",
+                                     "relation_ids", "etl_ids", "etl_updated_at", "etl_bar", "etl_check")}
+                for row in competitors.rows
+            ],
+        },
+        notes=[
+            "hotel_ingest_batches 仅统计观测日截至档末的全店接口批次，按本地时区解释 ts。无抵达日和行级批次键，成功行数不能证明可售字段已填。",
+            "platform_coverage 按当日档内本店和竞对原始行分别计数，含缺价行。下发总开关和执行平台开关均为当前配置，不能反推历史执行。",
+            "receipt_sources_through_slot 按同店、同抵达日跨日查至档末，含未匹配下发单的日志。非空响应、核验值和最终 BAR 均须另核生效范围与状态。",
+            "仅对账。OTA 日志的 review_order_id 是候选建议 ID。按同店、抵达日、任务及观测时版本校验，再核同平台审核和发布审计。没有匹配不表示从未发布。",
+            "prior_listing 为快照前最近的同平台 all 挂牌，可能跨日。发布、跟价和金额相同均不能证明渠道生效。",
+            "日级剩余、房型预测和当前映射不能证明渠道可售。竞对按当前关系核对同次携程采集，ETL 版本晚于小时档时只保留标识和更新时间，不回填金额，不证明同条件可订。",
+        ],
+        quality_flags=flags,
+    )
+
+
 def read_sections(ontology: Ontology, engine: Engine, *, hotel_id: int, stay_date: str,
                   observation: CaptureSlotObservation, requested: tuple[str, ...] = ()) -> tuple[dict, dict[str, EvidenceSection]]:
     """Return independently timestamped production evidence for one retained observation."""
@@ -299,7 +414,8 @@ def read_sections(ontology: Ontology, engine: Engine, *, hotel_id: int, stay_dat
     total_market = ontology.sources.table("otb_hourly").hotel_total_market
     slot_end = day_start + timedelta(hours=slot.capture_hour + 1)
     params = dict(hotel_id=hotel_id, stay_date=day, capture_day=capture_day,
-                  capture_hour=slot.capture_hour, total_market=total_market, day_start=day_start, slot_end=slot_end)
+                  capture_hour=slot.capture_hour, total_market=total_market, day_start=day_start, slot_end=slot_end,
+                  source_tz=day_start.tzinfo.key)
     with engine.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
         def read(name, **overrides):
             return [dict(row) for row in conn.execute(text(load_sql(name)), {**params, **overrides}).mappings()]
@@ -327,10 +443,12 @@ def read_sections(ontology: Ontology, engine: Engine, *, hotel_id: int, stay_dat
             sections["room_balance"].quality_flags.append("config_current_only")
         if requested:
             return hotel, sections
-        listings = _posted_prices(read("stay_posted_prices"))
+        listing_rows = read("stay_posted_prices")
+        listings = _posted_prices(listing_rows)
         limits = _limits(read("stay_price_limits"), market.values["hotel_total"], slot_end)
         competitors = EvidenceSection(
-            source="public.platform_price + public.compet_hotel_basic + public.tiered_anchor_config",
+            source=("public.platform_price + public.compet_hotel_basic + public.tiered_anchor_config + "
+                    "public.hotel_compet_relationship + etl.compet_hotel_pricing"),
             rows=read("stay_competitors"), values=dict(current_tiers=read("stay_tiers"), anchor=None, currency=None),
             quality_flags=["comparison_unverified", "currency_unknown", "config_current_only"],
             missing_reason="当前名单不能证明历史分层。缺产品条款映射、原币、可订状态和首次可见时间，禁止计算锚价。")
@@ -341,6 +459,8 @@ def read_sections(ontology: Ontology, engine: Engine, *, hotel_id: int, stay_dat
             source="public.room_type_inventory + etl.room_inventory", rows=read("stay_inventory"),
             values=dict(sellable_rooms=None), quality_flags=["sellable_unverified"],
             missing_reason="当前全店及房型可用数缺少历史版本、渠道约束与可售口径确认。")
+        sections["source_checks"] = _source_checks(
+            read, sections["room_balance"], competitors, inventory, execution, listing_rows)
         target = EvidenceSection(
             source="public.market_segment_budget", rows=read("stay_budget"),
             values=dict(online_target_rooms=None), quality_flags=["target_unverified"],

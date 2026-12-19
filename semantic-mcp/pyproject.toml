@@ -1,12 +1,12 @@
 [project]
 name = "revmoment-semantic-mcp"
-version = "0.3.0"
+version = "0.5.0"
 description = "RevMoment 酒店收益本体语义 MCP（只读）"
 requires-python = ">=3.12"
 dependencies = [
     "mcp>=2.3,<3",
-    "revmoment-ontology==0.3.0",
-    "pydantic>=2.7",
+    "revmoment-ontology==0.5.0",
+    "pydantic>=2.12",
     "sqlalchemy>=2.0",
     "psycopg[binary]>=3.3,<4",
 ]

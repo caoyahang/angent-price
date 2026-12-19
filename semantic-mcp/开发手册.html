@@ -104,7 +104,7 @@
 <a class="skip" href="#main">跳到正文</a>
 <header class="hero">
   <div class="hero-inner">
-    <p class="product">RevMoment / 本体 0.9.4 · MCP 0.3.0</p>
+    <p class="product">RevMoment / 本体 0.9.6 · MCP 0.5.0</p>
     <h1>开发手册</h1>
     <p class="lede">启动 RevMoment 只读 MCP，核对生产证据、冻结样本及工作簿案例，交给收益经理在 WorkBuddy 逐题验收。</p>
     <a class="hero-action" href="../docs/WorkBuddy经理试问.md">打开 40 道经理验收用例</a>
@@ -125,10 +125,16 @@
     <a href="#open-questions">待确认事项</a>
   </nav>
   <main id="main">
+    <section id="decision-archive">
+      <h2>决策专用连接</h2>
+      <p>使用 <code>--decision-profile</code> 启用集中留痕。真实业务在 8765 另配 <code>--ordinary-profile</code>。普通查询省略 decision_id，用 8768 的 list_query_logs 查 call_id。定价先在 8768 建档，再向 8765 查询并传入同一 decision_id。8769 仅供隔离演练。用 call_id 和相对 visible 的路径引用证据。服务完成归档确认后才返回可用结果。未开启该参数时沿用下文普通问数接入方式。</p>
+      <p>经营实际、月度概览、去年同期、挂牌价、策略仪表盘、收益时刻、流量、定价经营结果与团队订单仅供普通对账。查询历史策略或定价结果需指定观测日。用 <code>get_decision</code> 查看调用摘要、缺口分工和复核信号。离线会话用 <code>replay_input</code> 读取冻结证据，评审会话用 <code>compare_decisions</code> 比较封存的父子档案。</p>
+      <p>留存档仅供对账。无法确认首见或用途时，实盘与盲测只返回缺项。仅合成演练提供完整试算输入。详见<a href="../decision-service/README.md">启动、证据用途和三种回放</a>。</p>
+    </section>
     <section id="acceptance">
       <h2>业务验收入口</h2>
-      <p>2026-12-12 · <a href="../docs/本体语义MCP首版验收.md">首版验收报告</a> · <a href="../docs/开发与验收.md#本体地图">本体地图与资料说明</a> · <a href="https://docs.qq.com/sheet/DWE5vRHBWeUpSenJE?tab=VxLSgO">腾讯文档「能力与验收」</a></p>
-      <p>155 项离线测试和 18 项 PostgreSQL 测试通过。实库连接公布 17 个只读工具。专家确认、经理试问与工程测试分别登记。</p>
+      <p>2026-12-12 · <a href="../docs/本体语义MCP首版验收.md">首版验收报告</a> · <a href="../docs/开发与验收.md#本体定义与验收资料">本体定义与验收资料</a> · <a href="../docs/决策留痕部署与使用.md">决策留痕部署与使用</a></p>
+      <p>2026-12-18 复验通过 173 项离线测试、18 项 PostgreSQL 测试和 35 项决策服务测试。独立实库模式公布 17 个只读工具，集中留痕双授权连接另有保本计算，共 18 个。专家确认、经理试问与工程测试分别登记。</p>
       <p>收益经理可以从生产只读样本开始。使用北京泛太平洋（35），固定 2026-12-12 抵达和 2026-12-10 13 时留存档。每个用例都给出试问原句、预期结果及核对依据。</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="经理验收用例分组">
         <table>
@@ -184,7 +190,7 @@ SEMANTIC_PORT=8767 uv run semantic-mcp --local-config .screct</code></pre>
           <tbody>
             <tr><th scope="row"><code>list_ontology</code></th><td>样本、PostgreSQL</td><td>浏览实体、关系、概念、指标、影响和源表，按当前后端给出查询入口。</td></tr>
             <tr><th scope="row"><code>get_metric</code></th><td>PostgreSQL</td><td>按 ID 读取 8 项留存档指标之一，返回单位、来源、质量标志及缺项原因。</td></tr>
-            <tr><th scope="row"><code>query_stay_evidence</code></th><td>PostgreSQL，按请求酒店读取</td><td>三市场在手、Pace、两套预测、房型账面、挂牌、限价、竞对、指令、库存与预算。各段返回独立来源、时间和缺项。</td></tr>
+            <tr><th scope="row"><code>query_stay_evidence</code></th><td>PostgreSQL，按请求酒店读取</td><td>三市场在手、Pace、两套预测、房型账面、挂牌、限价、竞对、指令、库存与预算。各段返回独立来源、时间和缺项。普通对账的 source_checks 关联 OTA 快照、审核与发布审计、库存行和竞对同次 ETL。另分列全店 RPA 接收批次、分角色平台覆盖、下发开关和同抵达日跨日回执来源。批次成功不保证可售字段完整，响应非空不证明生效。实盘用 pricing_refs 引用执行价、实际可售与竞对锚价，不能用本店挂牌替代。</td></tr>
             <tr><th scope="row"><code>query_otb</code> / <code>query_net_pickup</code></th><td>样本、PostgreSQL</td><td>同档线上与全店在手；同市场或全店的两档净差。</td></tr>
             <tr><th scope="row"><code>query_comparable_quotes</code></th><td>已配置报价表的 SQLite 样本</td><td>合成 CNY 锚价、首次可见时间及原币、不可订和条款排除。</td></tr>
             <tr><th scope="row"><code>query_operating_actuals</code> / <code>query_monthly_overview</code> / <code>query_last_year_same_period</code></th><td>PostgreSQL</td><td>静态经营实际（static_data 全店汇总，含收入、OCC、ADR、RevPAR）；页面口径月度概览与预算/预测/混合在手；去年同期对齐日数据。</td></tr>
@@ -246,7 +252,7 @@ SEMANTIC_PORT=8767 uv run semantic-mcp --local-config .screct</code></pre>
       <h3>构建与回归</h3>
       <pre><code>SEMANTIC_TEST_LOCAL_CONFIG=.screct uv run pytest -q
 uv build --wheel --all-packages</code></pre>
-      <p>安装 dist 中两个 0.3.0 wheel。样本模式从含 tests/fixtures 的源码目录启动。更新指标时同步 <a href="packages/revmoment-ontology/src/revmoment_ontology/catalog.py">catalog.py</a> 的 routes 与 PROJECTIONS，核对单位和依赖环。将最新能力与验收 CSV 保存到完整工作区上层的项目资料目录，再从服务目录执行 <code>uv run python scripts/sync_ontology_map.py</code> 刷新地图。</p>
+      <p>在仓库的 <code>semantic-mcp/</code> 目录执行上述命令，从 <code>dist/</code> 安装两个 0.5.0 wheel。样本模式使用 <code>tests/fixtures/</code> 中的输入。更新指标时同步 <a href="packages/revmoment-ontology/src/revmoment_ontology/catalog.py">catalog.py</a> 的 routes 与 PROJECTIONS，核对单位和依赖环，按<a href="../docs/开发与验收.md">开发与验收</a>复验。</p>
     </section>
 
     <section id="reconciliation">
@@ -378,7 +384,7 @@ uv run python scripts/freeze_samples.py --local-config .screct --output "$sample
             <tr><th scope="row">旧建议与执行价</th><td>旧建议按记录读取。确认 <code>capture_date</code>、缺项标志、价格字段含义及实际执行价来源后，再定义定价输入和执行价指标。</td></tr>
             <tr><th scope="row">竞对报价与更多客源</th><td>生产同条件竞对报价仍需确认原币、条款和可见时间。北京泛太平洋三市场在手已接入，使用当前启用门店树。跨店口径和历史映射待核。</td></tr>
             <tr><th scope="row">生产证据的使用边界</th><td>预测和房型的历史版本、扣除停用锁房和渠道约束后的实际可售、挂牌币种与执行回执、限价历史动作仍需证据。</td></tr>
-            <tr><th scope="row">服务部署</th><td>本机留痕当前使用 SQLite。集中留痕和鉴权另行接入，拟用的 PostgreSQL DDL 可用 <code>uv run python -m semantic_mcp.schema</code> 查看。样本服务上线前需限制监听回环地址，样本含真实经营数据。</td></tr>
+            <tr><th scope="row">服务部署</th><td>带 decision_id 的查询按字段核验产品、截止点、首见和依赖。直接复用查询返回的 evidence_refs，缺项用 purpose=missing、role=exclude，不填零。 在暂缓封存前登记判断，拒绝原因见 get_decision 的 rejected_writes。集中留痕使用独立 PostgreSQL，迁移脚本见 decision-db/migrations。未启用集中连接的旧入口仍使用 SQLite。样本服务上线前需限制监听回环地址，样本含真实经营数据。</td></tr>
           </tbody>
         </table>
       </div>
