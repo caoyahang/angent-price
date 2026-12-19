@@ -104,6 +104,8 @@ PostgreSQL 业务库按指标 `routes` 另行公布以下只读工具，样本�
 
 ## 本体 0.9.6 与服务 0.5.0
 
+服务器接入集中留痕时，按[服务器部署与联调](../docs/定价Agent服务器部署.md)先启留痕服务，再用同店的 `--local-config`、`--decision-profile`、`--ordinary-profile` 和显式 `SEMANTIC_PORT` 重启语义服务。
+
 源代码运行的 query_stay_evidence 在普通对账中增加 source_checks。新增全店 RPA 批次、分平台本店与竞对行数、当前下发配置、同抵达日跨日回执来源。可追溯 OTA 快照、候选建议、审核与发布审计、观测前最近挂牌、库存来源和同批携程 ETL 核对。详见[来源核对](../docs/开发与验收.md)。实盘和盲测不返回这些对账值。pricing_refs 是 evidence_refs 的三项子集，字段用途与可见性检查不变。
 
 WorkBuddy 请使用 --decision-profile 和 --ordinary-profile 两套真实授权，8765 统一接收普通问数和携带 ID 的决策取证。8768 提供决策与日志检索。以下为可选的 [集中留痕模式](../decision-service/README.md)。业务库仍只读。专用连接使用 --decision-profile，查询前登记并验证授权，完成后按摘要核实模型可见响应。独立本体包 decision_policy.py 管理字段用途、可见性、依赖、源行与合成输入。未配置该参数时沿用原有工具和日志。

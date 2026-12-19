@@ -104,3 +104,19 @@ def test_legacy_install_add_hotel(tmp_path, monkeypatch):
     all_profiles = load_profiles(file, second.path / "profiles.json")
     assert {p.hotel for p in all_profiles.values() if p.env == "synthetic"} == {35}
     assert {p.hotel for p in all_profiles.values() if p.env == "business"} == {35, 38}
+
+
+def test_server_identity(tmp_path, monkeypatch):
+    import prepare_local
+    from decision_service.api import load_profiles
+
+    monkeypatch.setattr(prepare_local, "LOCAL", tmp_path)
+    for invalid in ("", " ", "agent\n", "x" * 101):
+        with pytest.raises(ValueError):
+            prepare_local.generate(35, actor=invalid)
+    prepare_local.generate(35, actor="pricing-server")
+    profiles = load_profiles(tmp_path / "profiles.json").values()
+    assert {p.actor for p in profiles if p.env == "business"} == {"pricing-server"}
+    assert {p.actor for p in profiles if p.env == "synthetic"} == {"local-demo"}
+    with pytest.raises(SystemExit, match="已配置"):
+        prepare_local.generate(35, actor="other")

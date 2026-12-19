@@ -1,0 +1,11 @@
+**
+!semantic-mcp/pyproject.toml
+!semantic-mcp/uv.lock
+!semantic-mcp/src/semantic_mcp/*.py
+!semantic-mcp/packages/revmoment-ontology/pyproject.toml
+!semantic-mcp/packages/revmoment-ontology/src/revmoment_ontology/*.py
+!semantic-mcp/packages/revmoment-ontology/src/revmoment_ontology/definitions/*.yaml
+!semantic-mcp/packages/revmoment-ontology/src/revmoment_ontology/sql/*.sql
+!decision-service/decision_service/*.py
+!decision-service/local_profiles.py
+!decision-service/check_mcp.py

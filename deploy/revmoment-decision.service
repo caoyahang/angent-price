@@ -1,0 +1,17 @@
+[Unit]
+Description=RevMoment decision archive MCP
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=revmoment
+WorkingDirectory=/opt/angent-price/decision-service
+ExecStart=/opt/angent-price/semantic-mcp/.venv/bin/python -m decision_service --environment business --profiles .local/profiles.json
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

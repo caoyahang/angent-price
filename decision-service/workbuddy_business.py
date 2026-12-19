@@ -8,39 +8,11 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from decision_service.client import call, client
+from check_mcp import verify
 from local_profiles import DECISION_PORT, DEFAULT_PORT, LOCAL, hotel_id, hotels, select
 
 CONFIG = Path.home() / ".workbuddy/mcp.json"
 OLD = {"rmarchive": 8768, "rmquery": 8769, "revmoment-semantic": DEFAULT_PORT, "revmoment-decision": DECISION_PORT}
-
-
-async def verify(hotel, credentials):
-    async with client(DECISION_PORT, credentials["decision"]) as session:
-        names = {t.name for t in (await session.list_tools()).tools}
-    if not {"create_decision", "get_decision", "list_query_logs"} <= names:
-        raise SystemExit("留痕工具清单不匹配")
-    async with client(hotel.port, credentials["query"]) as session:
-        names = {t.name for t in (await session.list_tools()).tools}
-        required = {"query_otb", "list_ontology", "get_metric", "configured_room_count"}
-        if "training_inputs" in names or not required <= names:
-            response = None
-        else:
-            response = await call(session, "configured_room_count", hotel_id=hotel.id)
-    if response is None:
-        raise SystemExit("真实语义工具清单不匹配")
-    if (response.get("source_env") != "business" or response.get("archive_status") != "confirmed"
-            or response.get("visible", {}).get("hotel_id") != hotel.id):
-        raise SystemExit("普通问数未确认入库或酒店不匹配")
-    cid = response["call_id"]
-    async with client(DECISION_PORT, credentials["decision"]) as session:
-        logs = await call(session, "list_query_logs", filters={"call_id": cid, "hotel_id": hotel.id})
-    if len(logs["items"]) != 1:
-        raise SystemExit("同主体普通问数未匹配")
-    item = logs["items"][0]
-    if (item["status"] != "succeeded" or str(item["hotel_id"]) != str(hotel.id)
-            or item["call_id"] != cid or item["tool"] != "configured_room_count"):
-        raise SystemExit("普通问数日志与目标酒店或调用不匹配")
 
 
 async def main(number=None):
@@ -63,7 +35,7 @@ async def main(number=None):
                 raise SystemExit(f"已存在其他地址的 {name}，停止覆盖")
             previous[name] = servers.pop(name)
     credentials = hotel.credentials("live")
-    await verify(hotel, credentials)
+    await verify(hotel.id, hotel.port, credentials, decision_port=DECISION_PORT, probe=True)
     for name, key in (("revmoment-decision", "decision"), ("revmoment-semantic", "query")):
         token = credentials[key]
         port = hotel.port if key == "query" else DECISION_PORT

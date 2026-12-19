@@ -1,6 +1,8 @@
 # 定价决策留痕与离线回放
 
-**首次部署、多店扩展及 WorkBuddy 验收**请按[决策留痕部署与使用指南](../docs/决策留痕部署与使用.md)操作。在 `decision-service/` 下用 `../semantic-mcp/.venv/bin/python prepare_local.py --list` 查看本机酒店、目录和端口。每家新店执行一次 `prepare_local.py --hotel-id 酒店编号 --semantic-port 端口`。已有身份直接复用。
+**服务器定价 Agent** 请看[双 MCP 部署与自检](../docs/定价Agent服务器部署.md)。支持直接使用实盘客户端文件检查连接，无需 WorkBuddy。
+
+**桌面部署、多店扩展及 WorkBuddy 验收**请按[决策留痕部署与使用指南](../docs/决策留痕部署与使用.md)操作。在 `decision-service/` 下用 `../semantic-mcp/.venv/bin/python prepare_local.py --list` 查看本机酒店、目录和端口。每家新店执行一次 `prepare_local.py --hotel-id 酒店编号 --semantic-port 端口`。已有身份直接复用。
 
 Agent 在留痕 MCP 建档，语义 MCP 用同一个 decision_id 登记每次取证。服务在 PostgreSQL 确认写入后才向 Agent 返回可引用的 visible 和 call_id。Agent 单独提交业务判断、候选与结论。数据库只保存简明业务理由，不收集模型内部推理。经理仍负责决策。
 

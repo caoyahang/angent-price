@@ -433,6 +433,7 @@ def test_multi_hotel_workbuddy(isolated, tmp_path, monkeypatch):
 
     import psycopg
     import prepare_local
+    import check_mcp
     import workbuddy_business as wb
     from decision_service.api import load_profiles
     from decision_service.client import call
@@ -446,8 +447,8 @@ def test_multi_hotel_workbuddy(isolated, tmp_path, monkeypatch):
     monkeypatch.setattr(prepare_local, "LOCAL", root)
     monkeypatch.setattr(wb, "LOCAL", root)
     monkeypatch.setattr(wb, "CONFIG", config)
-    prepare_local.generate(35)
-    prepare_local.generate(38)
+    prepare_local.generate(35, actor="server-pricing")
+    prepare_local.generate(38, actor="server-pricing")
     stores = hotels(root)
     profiles = load_profiles(*(h.path / "profiles.json" for h in stores.values()))
     with psycopg.connect(isolated) as db:
@@ -459,6 +460,16 @@ def test_multi_hotel_workbuddy(isolated, tmp_path, monkeypatch):
     async def exercise():
         ids = {}
         for h in stores.values():
+            # The Agent only needs its live file. Discovery must not write query logs.
+            live = h.path / "client-business-live.json"
+            before = config.read_bytes()
+            async with client(port, h.credentials("live")["decision"]) as ds:
+                assert await check_mcp.check(live, h.id, False) is None
+                assert not (await call(ds, "list_query_logs", filters={}))["items"]
+                cid = await check_mcp.check(live, h.id, True)
+                items = (await call(ds, "list_query_logs", filters={}))["items"]
+                assert len(items) == 1 and items[0]["call_id"] == cid
+            assert config.read_bytes() == before
             await wb.main(h.id)
             original = config.read_bytes()
             current = json.loads(original)["mcpServers"]
@@ -530,7 +541,7 @@ def test_multi_hotel_workbuddy(isolated, tmp_path, monkeypatch):
                 return data
 
             with monkeypatch.context() as patch:
-                patch.setattr(wb, "call", mismatch)
+                patch.setattr(check_mcp, "call", mismatch)
                 with pytest.raises(SystemExit, match="酒店"):
                     await wb.main(38)
             assert config.read_bytes() == original
@@ -544,6 +555,7 @@ def test_multi_hotel_workbuddy(isolated, tmp_path, monkeypatch):
         stack.callback(engine.dispose)
         port = stack.enter_context(serve(application({t: p for t, p in profiles.items() if p.env == "business"})))
         monkeypatch.setattr(wb, "DECISION_PORT", port)
+        monkeypatch.setattr(check_mcp, "DECISION_PORT", port)
         monkeypatch.setitem(wb.OLD, "revmoment-decision", port)
         monkeypatch.setattr("workbuddy_offline.URL", f"http://127.0.0.1:{port}/mcp")
         for h in stores.values():

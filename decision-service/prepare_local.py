@@ -12,7 +12,9 @@ from local_profiles import DECISION_PORT, DEFAULT_PORT, LOCAL, hotel_id, hotels
 DEMO_HOTEL = 35  # Frozen synthetic fixture and backwards-compatible first install.
 
 
-def generate(number=None, port=None):
+def generate(number=None, port=None, *, actor="local-demo"):
+    if not actor.strip() or actor != actor.strip() or len(actor) > 100 or not actor.isprintable():
+        raise ValueError("主体名必须为 1 至 100 个可打印字符，首尾不能有空格")
     available = hotels(LOCAL)
     if number is None:
         if available:
@@ -38,7 +40,7 @@ def generate(number=None, port=None):
             def issue(role, env=env, mode=mode):
                 token = secrets.token_hex(32)
                 profiles.append({
-                    "actor": "local-demo",
+                    "actor": actor if env == "business" else "local-demo",
                     "hotel": number if env == "business" else DEMO_HOTEL,
                     "role": role, "env": env, "mode": mode, "token": token,
                 })
@@ -73,13 +75,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hotel-id", type=hotel_id, help="本次新增的酒店 ID")
     parser.add_argument("--semantic-port", type=int, help="本店经营服务的回环端口")
+    parser.add_argument("--actor", help="新建业务身份的稳定主体名，默认 local-demo")
     parser.add_argument("--list", action="store_true", help="只显示已配置的酒店、目录和端口")
     args = parser.parse_args()
     if args.list:
-        if args.hotel_id is not None or args.semantic_port is not None:
+        if args.hotel_id is not None or args.semantic_port is not None or args.actor is not None:
             parser.error("--list 不能与新增参数一起使用")
         for h in hotels(LOCAL).values():
             print(f"酒店 {h.id}  目录 {h.path.relative_to(LOCAL.parent)}  经营服务端口 {h.port}")
     else:
         os.umask(0o077)
-        generate(args.hotel_id, args.semantic_port)
+        if args.actor is not None and args.hotel_id is None:
+            parser.error("--actor 需要指定 --hotel-id")
+        try:
+            generate(args.hotel_id, args.semantic_port, actor=args.actor if args.actor is not None else "local-demo")
+        except ValueError as exc:
+            parser.error(str(exc))

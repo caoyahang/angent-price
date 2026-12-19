@@ -1,0 +1,18 @@
+[Unit]
+Description=RevMoment business evidence MCP
+Wants=revmoment-decision.service network-online.target
+After=revmoment-decision.service network-online.target
+
+[Service]
+User=revmoment
+WorkingDirectory=/opt/angent-price/semantic-mcp
+Environment=SEMANTIC_HOST=127.0.0.1 SEMANTIC_PORT=8765
+ExecStart=/opt/angent-price/semantic-mcp/.venv/bin/semantic-mcp --local-config .screct --decision-profile ../decision-service/.local/query-business-live.json --ordinary-profile ../decision-service/.local/query-business-ordinary.json
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

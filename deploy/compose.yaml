@@ -1,0 +1,66 @@
+# Existing single-hotel Agent container. No host ports or access to the Docker socket.
+x-mcp: &mcp
+  image: ${REVMOMENT_IMAGE:?set REVMOMENT_IMAGE}
+  network_mode: "container:${AGENT_CONTAINER:?set AGENT_CONTAINER}"
+  user: "${MCP_UID:?set MCP_UID}:${MCP_GID:?set MCP_GID}"
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  decision:
+    <<: *mcp
+    volumes:
+      - type: bind
+        source: ../decision-service/.local/database.json
+        target: /app/decision-service/.local/database.json
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../decision-service/.local/profiles.json
+        target: /app/decision-service/.local/profiles.json
+        read_only: true
+        bind: {create_host_path: false}
+  semantic:
+    <<: *mcp
+    depends_on: [decision]
+    command: ["semantic-mcp", "--local-config", "/app/semantic-mcp/.screct",
+              "--decision-profile", ".local/query-business-live.json",
+              "--ordinary-profile", ".local/query-business-ordinary.json"]
+    environment:
+      SEMANTIC_HOST: 127.0.0.1
+      SEMANTIC_PORT: 8765
+    volumes:
+      - type: bind
+        source: ../semantic-mcp/.screct/db-info.txt
+        target: /app/semantic-mcp/.screct/db-info.txt
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../semantic-mcp/.screct/db-pwd.txt
+        target: /app/semantic-mcp/.screct/db-pwd.txt
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../decision-service/.local/query-business-live.json
+        target: /app/decision-service/.local/query-business-live.json
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../decision-service/.local/query-business-ordinary.json
+        target: /app/decision-service/.local/query-business-ordinary.json
+        read_only: true
+        bind: {create_host_path: false}
+  check:
+    <<: *mcp
+    profiles: [verify]
+    restart: "no"
+    entrypoint: ["python", "check_mcp.py", "--client", ".local/client-business-live.json"]
+    command: []
+    volumes:
+      - type: bind
+        source: ../decision-service/.local/client-business-live.json
+        target: /app/decision-service/.local/client-business-live.json
+        read_only: true
+        bind: {create_host_path: false}
